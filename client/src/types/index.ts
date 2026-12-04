@@ -243,6 +243,32 @@ export interface Gig {
   postedBy: User;
   assignedTo?: User;
   createdAt: string;
+  updatedAt?: string;
+}
+
+export type DisputeStatus = 'open' | 'in_review' | 'escalated' | 'resolved' | 'closed';
+export type DisputeActionType = 'submitted' | 'responded' | 'escalated' | 'resolved' | 'closed';
+
+export interface DisputeAction {
+  id: string;
+  actionType: DisputeActionType;
+  message: string;
+  performedBy: User;
+  createdAt: string;
+}
+
+export interface GigDispute {
+  id: string;
+  gig: Gig;
+  reportedBy: User;
+  assignedManager?: User;
+  subject: string;
+  description: string;
+  status: DisputeStatus;
+  resolution?: string;
+  actions?: DisputeAction[];
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface OfflineSyncItem {
