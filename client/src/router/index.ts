@@ -10,6 +10,7 @@ import LoginView from '../views/LoginView.vue';
 import RegisterView from '../views/RegisterView.vue';
 import AuthCallbackView from '../views/AuthCallbackView.vue';
 import ApplicationsReviewView from '../views/ApplicationsReviewView.vue';
+import DisputesView from '../views/DisputesView.vue';
 import { useAuthStore } from '../stores/auth';
 
 const routes: RouteRecordRaw[] = [
@@ -39,6 +40,16 @@ const routes: RouteRecordRaw[] = [
       requiresAuth: true,
       requiresManager: true,
       title: 'Applications Review',
+    },
+  },
+  {
+    path: '/disputes',
+    name: 'disputes',
+    component: DisputesView,
+    meta: {
+      requiresAuth: true,
+      requiresManager: true,
+      title: 'Gig Disputes',
     },
   },
   {
@@ -101,7 +112,9 @@ router.beforeEach(async (to, from, next) => {
     next({ name: 'login', query: { redirect: to.fullPath } });
   } else if (to.meta.guestOnly && authStore.isAuthenticated) {
     next({ name: 'dashboard' });
-  } else if ((to.meta.requiresManager && !authStore.isManager) || !(to.meta.studentOnly && !authStore.isStudent || to.name === 'dashboard')) {
+  } else if (to.meta.requiresManager && !authStore.isManager) {
+    next({ name: 'dashboard' });
+  } else if (to.meta.studentOnly && !authStore.isStudent) {
     next({ name: 'dashboard' });
   } else {
     next();

@@ -12,6 +12,7 @@ import {
   CalendarDays,
   Briefcase,
   ClipboardCheck,
+  ShieldAlert,
 } from 'lucide-vue-next';
 
 const route = useRoute();
@@ -44,6 +45,12 @@ const navigation = computed(() => [
           path: '/applications/review',
           icon: ClipboardCheck,
           class:  'bg-msu-maroon text-white font-semibold'
+        },
+        {
+          name: 'Gig Disputes',
+          path: '/disputes',
+          icon: ShieldAlert,
+          class: defaultNavigationClass,
         },
       ]
     : []),
