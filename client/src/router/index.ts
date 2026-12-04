@@ -112,7 +112,9 @@ router.beforeEach(async (to, from, next) => {
     next({ name: 'login', query: { redirect: to.fullPath } });
   } else if (to.meta.guestOnly && authStore.isAuthenticated) {
     next({ name: 'dashboard' });
-  } else if ((to.meta.requiresManager && !authStore.isManager) || !(to.meta.studentOnly && !authStore.isStudent || to.name === 'dashboard')) {
+  } else if (to.meta.requiresManager && !authStore.isManager) {
+    next({ name: 'dashboard' });
+  } else if (to.meta.studentOnly && !authStore.isStudent) {
     next({ name: 'dashboard' });
   } else {
     next();
