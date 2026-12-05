@@ -1,11 +1,13 @@
 
 <script setup lang="ts">
-import { computed } from 'vue';
 import { useRoute } from 'vue-router';
+import { computed } from 'vue';
 import { useAuthStore } from '../../stores/auth';
 import {
   LayoutDashboard,
   Building2,
+  BarChart3,
+  FileText,
   ClipboardList,
   Receipt,
   Wrench,
@@ -18,60 +20,88 @@ const route = useRoute();
 const authStore = useAuthStore();
 const defaultNavigationClass = 'text-slate-400 hover:bg-slate-800 hover:text-white';
 
-const navigation = computed(() => [
-  { 
-    name: 'Dashboard', 
-    path: '/', 
-    icon: LayoutDashboard,
-    class: defaultNavigationClass,
-  },
-  { 
-    name: 'Housing Directory', 
-    path: '/housing', 
-    icon: Building2,
-    class: defaultNavigationClass
-  },
-  { 
-    name: 'Housing Application', 
-    path: '/housing/apply', 
-    icon: ClipboardList,
-    class: defaultNavigationClass
-  },
-  ...(authStore.isManager
-    ? [
-        {
-          name: 'Applications Review',
-          path: '/applications/review',
-          icon: ClipboardCheck,
-          class:  'bg-msu-maroon text-white font-semibold'
-        },
-      ]
-    : []),
-  { 
-    name: 'Billing & Utilities', 
-    path: '/billing', 
-    icon: Receipt,
-    class: defaultNavigationClass
-  },
-  { 
-    name: 'Maintenance Desk', 
-    path: '/maintenance', 
-    icon: Wrench,
-    class: defaultNavigationClass
-  },
-  { 
-    name: 'Facility Bookings', 
-    path: '/facilities', 
-    icon: CalendarDays,
-    class: defaultNavigationClass
-  },
-  { 
-    name: 'Student Gig Board', 
-    path: '/gigs', 
-    icon: Briefcase,
-    class: defaultNavigationClass
-  },
-]);
+const navigation = computed(() =>
+  [
+    {
+      name: 'Dashboard',
+      path: '/',
+      icon: LayoutDashboard,
+      studentOnly: false,
+      adminOnly: false,
+    },
+    {
+      name: 'Housing Directory',
+      path: '/housing',
+      icon: Building2,
+      studentOnly: false,
+      adminOnly: false,
+    },
+    {
+      name: 'Application Reports',
+      path: '/admin/housing/application-reports',
+      icon: BarChart3,
+      reportsAccess: true,
+    },
+    {
+      name: 'Billing & Utilities',
+      path: '/billing',
+      icon: Receipt,
+      studentOnly: false,
+      adminOnly: false,
+    },
+    {
+      name: 'Maintenance Desk',
+      path: '/maintenance',
+      icon: Wrench,
+      studentOnly: false,
+      adminOnly: false,
+    },
+    {
+      name: 'Facility Bookings',
+      path: '/facilities',
+      icon: CalendarDays,
+      studentOnly: false,
+      adminOnly: false,
+    },
+    {
+      name: 'Student Gig Board',
+      path: '/gigs',
+      icon: Briefcase,
+      studentOnly: false,
+      adminOnly: false,
+    },
+    {
+      name: 'Housing Application',
+      path: '/housing/apply',
+      icon: ClipboardList,
+      studentOnly: true,
+    },
+    {
+      name: 'Applications Review',
+      path: '/applications/review',
+      icon: ClipboardCheck,
+      reviewAccess: true,
+    },
+  ].filter((item) => {
+    const entry = item as {
+      studentOnly?: boolean;
+      adminOnly?: boolean;
+      reportsAccess?: boolean;
+      reviewAccess?: boolean;
+    };
+
+    return (
+      (!entry.studentOnly || authStore.isStudent) &&
+      (!entry.adminOnly || authStore.isAdmin) &&
+      (!entry.reportsAccess ||
+        authStore.isAdmin ||
+        authStore.isManager) &&
+      (!entry.reviewAccess ||
+        authStore.isAdmin ||
+        authStore.isManager)
+    );
+  }),
+);
 </script>
 
 <template>
