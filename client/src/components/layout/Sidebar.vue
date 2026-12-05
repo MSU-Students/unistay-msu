@@ -18,6 +18,7 @@ import {
 
 const route = useRoute();
 const authStore = useAuthStore();
+const defaultNavigationClass = 'text-slate-400 hover:bg-slate-800 hover:text-white';
 
 const navigation = computed(() =>
   [
@@ -117,11 +118,7 @@ const navigation = computed(() =>
         :key="item.path"
         :to="item.path"
         :class="[
-          route.path === item.path ||
-          (item.path === '/applications/review' &&
-            route.path.startsWith('/applications/review'))
-            ? 'bg-msu-maroon text-white font-semibold'
-            : 'text-slate-400 hover:bg-slate-800 hover:text-white',
+          item.class,
           'flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm transition-colors',
         ]"
       >
