@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, reactive, computed } from 'vue';
 import AppLayout from '../components/layout/AppLayout.vue';
 import { useMaintenanceStore } from '../stores/maintenance';
 import { useHousingStore } from '../stores/housing';
+import { useAuthStore } from '../stores/auth';
+import { TicketStatus } from '../types';
 import {
   Wrench,
   AlertCircle,
@@ -12,10 +14,12 @@ import {
   Building2,
   Trash,
   Loader2,
+  CheckCircle2,
 } from 'lucide-vue-next';
 
 const maintStore = useMaintenanceStore();
 const housingStore = useHousingStore();
+const authStore = useAuthStore();
 
 const showCreateForm = ref(false);
 const title = ref('');
@@ -26,9 +30,32 @@ const photos = ref<{ file?: File; previewUrl: string }[]>([]);
 const isSubmitting = ref(false);
 const feedback = ref<string | null>(null);
 const errorMessage = ref<string | null>(null);
+const updateMessage = ref<string | null>(null);
+const updateMessageIsError = ref(false);
+const isManager = computed(
+  () => authStore.isManager || authStore.isAdmin,
+);
+const ticketDrafts = reactive<Record<string, {
+  status: TicketStatus;
+  assignedToName: string;
+  note: string;
+  resolutionNotes: string;
+}>>({});
 
-onMounted(() => {
-  maintStore.fetchTickets();
+function initializeTicketDrafts() {
+  for (const ticket of maintStore.tickets) {
+    ticketDrafts[ticket.id] = {
+      status: ticket.status,
+      assignedToName: ticket.assignedToName || '',
+      note: '',
+      resolutionNotes: ticket.resolutionNotes || '',
+    };
+  }
+}
+
+onMounted(async () => {
+  await maintStore.fetchTickets();
+  initializeTicketDrafts();
   maintStore.fetchOutages();
   if (!housingStore.residence) {
     housingStore.fetchMyResidence();
@@ -105,6 +132,29 @@ async function handleSubmitTicket() {
     isSubmitting.value = false;
   }
 }
+
+async function saveTicketUpdate(ticketId: string) {
+  const draft = ticketDrafts[ticketId];
+  if (!draft) return;
+
+  try {
+    await maintStore.updateTicket(ticketId, {
+      status: draft.status,
+      assignedToName: draft.assignedToName,
+      note: draft.note,
+      resolutionNotes: draft.resolutionNotes,
+    });
+    initializeTicketDrafts();
+    updateMessage.value = 'Ticket updated successfully.';
+    updateMessageIsError.value = false;
+  } catch (error) {
+    updateMessage.value = error instanceof Error
+      ? error.message
+      : 'Unable to update the ticket.';
+    updateMessageIsError.value = true;
+  }
+}
+
 </script>
 
 <template>
@@ -138,6 +188,17 @@ async function handleSubmitTicket() {
           <span>{{ feedback }}</span>
         </div>
         <button @click="feedback = null" class="font-bold underline text-xs">Dismiss</button>
+      </div>
+
+      <div
+        v-if="updateMessage"
+        :class="updateMessageIsError
+          ? 'bg-rose-50 border-rose-200 text-rose-800'
+          : 'bg-emerald-50 border-emerald-200 text-emerald-800'"
+        class="p-3 border text-xs rounded-lg flex items-center justify-between"
+      >
+        <span>{{ updateMessage }}</span>
+        <button @click="updateMessage = null" class="font-bold underline">Dismiss</button>
       </div>
 
       <!-- OUTAGE ALERT BANNER IF ACTIVE -->
@@ -322,6 +383,10 @@ async function handleSubmitTicket() {
                     ? 'bg-emerald-100 text-emerald-800'
                     : ticket.status === 'in_progress'
                     ? 'bg-blue-100 text-blue-800'
+                    : ticket.status === 'waiting_on_vendor'
+                    ? 'bg-purple-100 text-purple-800'
+                    : ticket.status === 'closed'
+                    ? 'bg-slate-200 text-slate-700'
                     : 'bg-amber-100 text-amber-800',
                   'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full'
                 ]"
@@ -337,6 +402,9 @@ async function handleSubmitTicket() {
               <span>{{ ticket.property?.name || 'Assigned Property' }}{{ ticket.unit ? ` • ${ticket.unit.roomNumber}` : '' }}</span>
             </span>
             <p class="text-xs text-slate-600 mt-1 line-clamp-3">{{ ticket.description }}</p>
+            <p v-if="ticket.assignedToName" class="mt-2 text-xs text-slate-600">
+              Assigned to: <strong class="text-slate-800">{{ ticket.assignedToName }}</strong>
+            </p>
 
             <!-- Attached photo previews if any -->
             <div
@@ -357,6 +425,95 @@ async function handleSubmitTicket() {
             <span>Priority: <strong class="uppercase text-slate-700">{{ ticket.priority }}</strong></span>
             <span>{{ ticket.createdAt ? new Date(ticket.createdAt).toLocaleDateString() : 'Just now' }}</span>
           </div>
+
+          <div
+            v-if="isManager && ticketDrafts[ticket.id]"
+            class="space-y-3 border-t border-slate-100 pt-3"
+          >
+            <label class="block text-[11px] font-medium text-slate-700">
+              Status
+              <select
+                v-model="ticketDrafts[ticket.id].status"
+                class="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-xs"
+              >
+                <option value="open">Open</option>
+                <option value="in_progress">In progress</option>
+                <option value="waiting_on_vendor">Waiting on vendor</option>
+                <option value="resolved">Resolved</option>
+                <option value="closed">Closed</option>
+              </select>
+            </label>
+            <label class="block text-[11px] font-medium text-slate-700">
+              Assign to maintenance staff or vendor
+              <input
+                v-model="ticketDrafts[ticket.id].assignedToName"
+                placeholder="Name"
+                class="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 text-xs"
+              />
+            </label>
+            <label class="block text-[11px] font-medium text-slate-700">
+              Add note
+              <textarea
+                v-model="ticketDrafts[ticket.id].note"
+                rows="2"
+                placeholder="Progress update"
+                class="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 text-xs"
+              ></textarea>
+            </label>
+            <label class="block text-[11px] font-medium text-slate-700">
+              Resolution details
+              <textarea
+                v-model="ticketDrafts[ticket.id].resolutionNotes"
+                rows="2"
+                placeholder="How was the issue resolved?"
+                class="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 text-xs"
+              ></textarea>
+            </label>
+            <button
+              @click="saveTicketUpdate(ticket.id)"
+              class="w-full rounded-lg bg-msu-maroon px-3 py-2 text-xs font-semibold text-white hover:bg-msu-darkmaroon"
+            >
+              Save ticket update
+            </button>
+          </div>
+
+          <div
+            v-if="ticket.resolutionNotes"
+            class="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900"
+          >
+            <p class="font-semibold">Resolution details</p>
+            <p class="mt-1">{{ ticket.resolutionNotes }}</p>
+          </div>
+
+          <details v-if="ticket.activities?.length" class="border-t border-slate-100 pt-3">
+            <summary class="cursor-pointer text-xs font-semibold text-slate-700">
+              Ticket history ({{ ticket.activities.length }})
+            </summary>
+            <ol class="mt-2 space-y-2">
+              <li
+                v-for="activity in ticket.activities"
+                :key="activity.id"
+                class="border-l-2 border-slate-200 pl-2 text-[11px] text-slate-600"
+              >
+                <p class="font-medium text-slate-800">
+                  {{ activity.actor?.fullName || 'User' }}
+                  <span class="font-normal text-slate-400">
+                    · {{ new Date(activity.createdAt).toLocaleString() }}
+                  </span>
+                </p>
+                <p v-if="activity.status">
+                  Status: {{ activity.status.replaceAll('_', ' ') }}
+                </p>
+                <p v-if="activity.assignedToName">
+                  Assigned to: {{ activity.assignedToName }}
+                </p>
+                <p v-if="activity.note">{{ activity.note }}</p>
+                <p v-if="activity.resolutionNotes">
+                  Resolution: {{ activity.resolutionNotes }}
+                </p>
+              </li>
+            </ol>
+          </details>
         </div>
       </div>
     </div>
