@@ -59,6 +59,7 @@ function prettyDate(value: string) {
   return new Date(value).toLocaleDateString();
 }
 
+
 onMounted(loadReport);
 </script>
 
@@ -174,7 +175,7 @@ onMounted(loadReport);
         <div class="border-b border-slate-200 p-4"><h2 class="text-sm font-bold text-slate-900">Maintenance ticket history</h2><p class="mt-1 text-xs text-slate-500">Select a status to review open, overdue, resolved, or all matching tickets.</p>
           <div class="mt-3 flex flex-wrap gap-2">
             <button v-for="tab in ticketTabs" :key="tab.key" @click="activeTab = tab.key" :class="activeTab === tab.key ? 'bg-msu-maroon text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'" class="rounded-full px-3 py-1.5 text-xs font-semibold">{{ tab.label }}</button>
-          </div>
+           </div>
         </div>
         <div v-if="loading" class="p-8 text-center text-xs text-slate-500">Loading report...</div>
         <div v-else-if="!visibleTickets.length" class="p-8 text-center text-xs text-slate-500">No tickets match this view and the selected filters.</div>

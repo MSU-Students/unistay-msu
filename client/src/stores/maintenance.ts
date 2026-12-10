@@ -152,26 +152,7 @@ export const useMaintenanceStore = defineStore('maintenance', () => {
       }
     }
 
-  async function fetchAdminReport(filters: ReportFilters) {
-    reportLoading.value = true;
-    reportError.value = '';
-    try {
-      const params: Record<string, string> = {};
-      if (filters.startDate) params.startDate = filters.startDate;
-      if (filters.endDate) params.endDate = filters.endDate;
-      if (filters.propertyId) params.propertyId = filters.propertyId;
-
-      const res = await apiClient.get('/maintenance/admin/reports', { params });
-      report.value = res.data.data as MaintenanceReport;
-    } catch (error: any) {
-      reportError.value =
-        error?.response?.status === 403
-          ? 'This report is only available to university administrators.'
-          : 'Could not load maintenance reports. Check that the API is running and you are signed in as a university admin.';
-    } finally {
-      reportLoading.value = false;
-    }
-  }
+  
     
     // Enqueue mutation in Dexie.js sync queue
     const mutationId = await syncEngine.enqueueMutation('CREATE_TICKET', data);
@@ -214,6 +195,28 @@ export const useMaintenanceStore = defineStore('maintenance', () => {
       message: 'Maintenance ticket saved offline in Dexie.js queue. It will automatically synchronize when connectivity is restored.',
     };
   }
+
+async function fetchAdminReport(filters: ReportFilters) {
+    reportLoading.value = true;
+    reportError.value = '';
+    try {
+      const params: Record<string, string> = {};
+      if (filters.startDate) params.startDate = filters.startDate;
+      if (filters.endDate) params.endDate = filters.endDate;
+      if (filters.propertyId) params.propertyId = filters.propertyId;
+
+      const res = await apiClient.get('/maintenance/admin/reports', { params });
+      report.value = res.data.data as MaintenanceReport;
+    } catch (error: any) {
+      reportError.value =
+        error?.response?.status === 403
+          ? 'This report is only available to university administrators.'
+          : 'Could not load maintenance reports. Check that the API is running and you are signed in as a university admin.';
+    } finally {
+      reportLoading.value = false;
+    }
+  }
+
 
   return {
     tickets,
