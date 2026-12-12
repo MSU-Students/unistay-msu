@@ -388,15 +388,21 @@ export class HousingService implements OnModuleInit {
   }
 
   async updateProperty(
-    id: string,
-    dto: UpdatePropertyDto,
-  ): Promise<Property> {
-    const property = await this.findPropertyById(id);
+  id: string,
+  dto: UpdatePropertyDto,
+  user: User,
+ ): Promise<Property> {
+  const property = await this.findPropertyById(id);
 
-    Object.assign(property, dto);
-
-    return this.propertyRepo.save(property);
+  if (user.role === Role.PROPERTY_MANAGER) {
+    await this.assertPropertyAssignedToManager(id, user.id);
   }
+
+  Object.assign(property, dto);
+
+  return this.propertyRepo.save(property);
+ }
+
 
   async createApplication(
     dto: CreateApplicationDto,
