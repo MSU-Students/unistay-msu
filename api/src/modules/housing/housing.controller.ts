@@ -105,8 +105,9 @@ export class HousingController {
   async updateProperty(
     @Param('id') id: string,
     @Body() dto: UpdatePropertyDto,
+    @CurrentUser() user: User,
   ) {
-    return this.housingService.updateProperty(id, dto);
+    return this.housingService.updateProperty(id, dto, user);
   }
 
   @Post('applications')
