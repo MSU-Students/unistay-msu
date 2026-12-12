@@ -6,14 +6,12 @@ import {
   LayoutDashboard,
   Building2,
   BarChart3,
-  FileText,
   ClipboardList,
   Receipt,
   Wrench,
   CalendarDays,
   Briefcase,
   ClipboardCheck,
-  BarChart3,
 } from 'lucide-vue-next';
 
 const route = useRoute();
