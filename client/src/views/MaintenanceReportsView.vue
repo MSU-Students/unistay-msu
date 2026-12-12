@@ -59,6 +59,33 @@ function prettyDate(value: string) {
   return new Date(value).toLocaleDateString();
 }
 
+function csvCell (value: string | number) {
+  return `"${String(value).replace(/"/g, '""')}"`;
+}
+
+function exportCsv() {
+  const rows: ( string | number) [][] = [
+    ['Ticket','Property','Category','Status','Age(days)','Needs Escalation'],
+    ...visibleTickets.value.map((ticket) => [
+      ticket.title,
+      ticket.property?.name ?? 'Unknown property',
+      ticket.category,
+      prettyStatus(ticket.status),
+      ticket.ageDays,
+      ticket.needsEscalation ? 'Yes' : 'No',
+    ]),
+  ];
+
+  const csv = rows.map((row) => row.map(csvCell).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `maintenance_report_${new Date().toISOString().slice(0,10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+
+}
 
 onMounted(loadReport);
 </script>
@@ -175,6 +202,7 @@ onMounted(loadReport);
         <div class="border-b border-slate-200 p-4"><h2 class="text-sm font-bold text-slate-900">Maintenance ticket history</h2><p class="mt-1 text-xs text-slate-500">Select a status to review open, overdue, resolved, or all matching tickets.</p>
           <div class="mt-3 flex flex-wrap gap-2">
             <button v-for="tab in ticketTabs" :key="tab.key" @click="activeTab = tab.key" :class="activeTab === tab.key ? 'bg-msu-maroon text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'" class="rounded-full px-3 py-1.5 text-xs font-semibold">{{ tab.label }}</button>
+           <button @click="exportCsv" class="ml-auto rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200">Export CSV</button>
            </div>
         </div>
         <div v-if="loading" class="p-8 text-center text-xs text-slate-500">Loading report...</div>
