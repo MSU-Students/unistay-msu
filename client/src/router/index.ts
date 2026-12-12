@@ -13,6 +13,7 @@ import RegisterView from '../views/RegisterView.vue';
 import AuthCallbackView from '../views/AuthCallbackView.vue';
 import ApplicationsReviewView from '../views/ApplicationsReviewView.vue';
 import { useAuthStore } from '../stores/auth';
+import MaintenanceReportsView from '../views/MaintenanceReportsView.vue';
 
 const routes: RouteRecordRaw[] = [
   {
@@ -112,6 +113,12 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: '/admin/maintenance-reports',
+    name: 'maintenance-reports',
+    component: MaintenanceReportsView,
+    meta: { requiresAuth: true, requiresAdmin: true, title: 'Maintenance Reports' },
+  },
+  {
     path: '/facilities',
     name: 'facility-booking',
     component: FacilityBookingView,
@@ -146,7 +153,7 @@ const router = createRouter({
   routes,
 });
 
-router.beforeEach(async (to) => {
+router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore();
 
   await authStore.restoreOfflineSession();
@@ -154,10 +161,18 @@ router.beforeEach(async (to) => {
   document.title = `${to.meta.title ? to.meta.title + ' | ' : ''}UniStay MSU`;
 
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
-    return {
-      name: 'login',
-      query: { redirect: to.fullPath },
-    };
+    next({ name: 'login', query: { redirect: to.fullPath } });
+  } else if (to.meta.requiresAdmin && !authStore.isAdmin) {
+    next({ name: 'dashboard' });
+  } else if (to.meta.guestOnly && authStore.isAuthenticated) {
+    next({ name: 'dashboard' });
+    } else if (
+    (to.meta.requiresManager && !authStore.isManager) ||
+    (to.meta.studentOnly && !authStore.isStudent)
+  ) {
+    next({ name: 'dashboard' });
+  } else {
+    next();
   }
 
   if (to.meta.guestOnly && authStore.isAuthenticated) {
