@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   UseGuards,
+  ParseEnumPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { UsersService } from './users.service';
@@ -53,7 +54,7 @@ export class UsersController {
   @ApiOperation({ summary: 'Update user role (Admin only)' })
   async updateRole(
     @Param('id') id: string,
-    @Body('role') role: Role,
+    @Body('role', new ParseEnumPipe(Role)) role: Role,
   ): Promise<User> {
     return this.usersService.updateRole(id, role);
   }
