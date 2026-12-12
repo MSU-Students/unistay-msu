@@ -391,7 +391,7 @@ export class HousingService implements OnModuleInit {
   id: string,
   dto: UpdatePropertyDto,
   user: User,
-): Promise<Property> {
+ ): Promise<Property> {
   const property = await this.findPropertyById(id);
 
   if (user.role === Role.PROPERTY_MANAGER) {
