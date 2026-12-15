@@ -4,7 +4,6 @@ import {
   Injectable,
   Logger,
   NotFoundException,
-  OnModuleInit,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -32,7 +31,7 @@ import { Role } from '../../common/enums/role.enum';
  * Service managing housing properties, dormitory units, applications, and resident assignments.
  */
 @Injectable()
-export class HousingService implements OnModuleInit {
+export class HousingService {
   private readonly logger = new Logger(HousingService.name);
 
   constructor(
@@ -152,73 +151,6 @@ export class HousingService implements OnModuleInit {
       .andWhere('tenant.isActive = :tenantActive', { tenantActive: true })
       .andWhere('property.id = :propertyId', { propertyId })
       .getMany();
-  }
-  async onModuleInit() {
-    await this.seedInitialHousing();
-  }
-
-  /**
-   * Automatically seed initial MSU dormitories and units if none exist.
-   */
-  private async seedInitialHousing() {
-    try {
-      const count = await this.propertyRepo.count();
-      if (count > 0) return;
-
-      this.logger.log('Seeding initial housing properties and dormitory units...');
-
-      // 1. Alumni Residence Hall (Institutional Dormitory)
-      const alumniDorm = this.propertyRepo.create({
-        name: 'Alumni Residence Hall',
-        type: PropertyType.INSTITUTIONAL_DORM,
-        description: 'Flagship institutional student dormitory inside Mindanao State University campus with high-speed campus fiber Wi-Fi.',
-        address: 'Sector 2, MSU Main Campus, Marawi City',
-        proximityToCollege: '5 mins walk to CNSM, 8 mins walk to CAS',
-        amenities: ['Wi-Fi', 'Study Hall', '24/7 Campus Security', 'Common Kitchen', 'Water Refilling Station'],
-        minMonthlyRate: 800,
-        maxMonthlyRate: 1200,
-        isAccredited: true,
-      });
-
-      const savedAlumni = await this.propertyRepo.save(alumniDorm);
-
-      // Units for Alumni Dorm
-      const alumniUnits = [
-        this.unitRepo.create({ roomNumber: 'Room 101', capacity: 4, occupiedCount: 3, monthlyRent: 800, isAvailable: true, property: savedAlumni }),
-        this.unitRepo.create({ roomNumber: 'Room 102', capacity: 4, occupiedCount: 4, monthlyRent: 800, isAvailable: false, property: savedAlumni }),
-        this.unitRepo.create({ roomNumber: 'Room 204', capacity: 2, occupiedCount: 1, monthlyRent: 1200, isAvailable: true, property: savedAlumni }),
-        this.unitRepo.create({ roomNumber: 'Room 205', capacity: 2, occupiedCount: 2, monthlyRent: 1200, isAvailable: false, property: savedAlumni }),
-      ];
-
-      await this.unitRepo.save(alumniUnits);
-
-      // 2. Marawi Heights Boarding House (Accredited Private Boarding House)
-      const marawiHeights = this.propertyRepo.create({
-        name: 'Marawi Heights Boarding House',
-        type: PropertyType.PRIVATE_BOARDING_HOUSE,
-        description: 'Accredited off-campus private student housing with individual sub-metered electricity and study desks.',
-        address: 'Commercial Center, 4th Street, MSU Marawi',
-        proximityToCollege: '3 mins walk to CBAA, 5 mins walk to College of Law',
-        amenities: ['Individual Sub-meter', 'CCTV Security', 'Gated Compound', 'Backup Generator'],
-        minMonthlyRate: 1500,
-        maxMonthlyRate: 2500,
-        isAccredited: true,
-      });
-
-      const savedHeights = await this.propertyRepo.save(marawiHeights);
-
-      const heightsUnits = [
-        this.unitRepo.create({ roomNumber: 'Unit A1', capacity: 2, occupiedCount: 1, monthlyRent: 1800, isAvailable: true, property: savedHeights }),
-        this.unitRepo.create({ roomNumber: 'Unit A2', capacity: 2, occupiedCount: 2, monthlyRent: 1800, isAvailable: false, property: savedHeights }),
-        this.unitRepo.create({ roomNumber: 'Unit B1', capacity: 1, occupiedCount: 0, monthlyRent: 2500, isAvailable: true, property: savedHeights }),
-      ];
-
-      await this.unitRepo.save(heightsUnits);
-
-      this.logger.log('Initial housing properties and units seeded successfully.');
-    } catch (err: any) {
-      this.logger.warn(`Initial housing seed deferred: ${err?.message || err}`);
-    }
   }
 
   async findAllProperties(
