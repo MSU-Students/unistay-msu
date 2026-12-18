@@ -16,6 +16,12 @@ export enum GigStatus {
   CANCELLED = 'cancelled',
 }
 
+export enum GigDisputeStatus {
+  NONE = 'none',
+  OPEN = 'open',
+  RESOLVED = 'resolved',
+}
+
 @Entity('student_gigs')
 export class Gig {
   @PrimaryGeneratedColumn('uuid')
@@ -42,6 +48,19 @@ export class Gig {
     default: GigStatus.OPEN,
   })
   status: GigStatus;
+
+  @Column({ type: 'boolean', default: false })
+  isFlagged: boolean;
+
+  @Column({
+    type: 'enum',
+    enum: GigDisputeStatus,
+    default: GigDisputeStatus.NONE,
+  })
+  disputeStatus: GigDisputeStatus;
+
+  @Column({ type: 'timestamp', nullable: true })
+  firstDisputedAt?: Date;
 
   @ManyToOne(() => User, { eager: true })
   postedBy: User;

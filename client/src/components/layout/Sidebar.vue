@@ -47,6 +47,16 @@ const navigation = computed(() => [
         },
       ]
     : []),
+  ...(authStore.isAdmin
+    ? [
+        {
+          name: 'Gig Compliance',
+          path: '/admin/compliance',
+          icon: ClipboardCheck,
+          class: defaultNavigationClass,
+        },
+      ]
+    : []),
   { 
     name: 'Billing & Utilities', 
     path: '/billing', 

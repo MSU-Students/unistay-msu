@@ -10,6 +10,7 @@ import LoginView from '../views/LoginView.vue';
 import RegisterView from '../views/RegisterView.vue';
 import AuthCallbackView from '../views/AuthCallbackView.vue';
 import ApplicationsReviewView from '../views/ApplicationsReviewView.vue';
+import ComplianceReportView from '../views/ComplianceReportView.vue';
 import { useAuthStore } from '../stores/auth';
 
 const routes: RouteRecordRaw[] = [
@@ -39,6 +40,16 @@ const routes: RouteRecordRaw[] = [
       requiresAuth: true,
       requiresManager: true,
       title: 'Applications Review',
+    },
+  },
+  {
+    path: '/admin/compliance',
+    name: 'gig-compliance',
+    component: ComplianceReportView,
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Gig Compliance Reporting',
     },
   },
   {
@@ -101,6 +112,12 @@ router.beforeEach(async (to, from, next) => {
     next({ name: 'login', query: { redirect: to.fullPath } });
   } else if (to.meta.guestOnly && authStore.isAuthenticated) {
     next({ name: 'dashboard' });
+  } else if (to.meta.requiresAdmin) {
+    if (authStore.isAdmin) {
+      next();
+    } else {
+      next({ name: 'dashboard' });
+    }
   } else if ((to.meta.requiresManager && !authStore.isManager) || !(to.meta.studentOnly && !authStore.isStudent || to.name === 'dashboard')) {
     next({ name: 'dashboard' });
   } else {

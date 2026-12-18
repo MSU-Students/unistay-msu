@@ -9,6 +9,7 @@ import {
   Wrench,
   CalendarDays,
   Briefcase,
+  ClipboardCheck,
   Wifi,
   WifiOff,
   Database,
@@ -98,7 +99,12 @@ onMounted(async () => {
       </div>
 
       <!-- Quick Action Modules -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div
+        :class="[
+          'grid grid-cols-1 gap-6',
+          authStore.isAdmin ? 'md:grid-cols-2 xl:grid-cols-4' : 'md:grid-cols-3',
+        ]"
+      >
         <router-link
           to="/housing"
           class="group bg-white p-6 rounded-xl border border-slate-200 shadow-sm hover:shadow-md hover:border-msu-maroon/30 transition-all flex flex-col justify-between"
@@ -158,6 +164,28 @@ onMounted(async () => {
           </div>
           <div class="flex items-center text-xs font-semibold text-amber-700 mt-4">
             <span>Open marketplace</span>
+            <ArrowUpRight class="w-4 h-4 ml-1" />
+          </div>
+        </router-link>
+
+        <router-link
+          v-if="authStore.isAdmin"
+          to="/admin/compliance"
+          class="group bg-white p-6 rounded-xl border border-slate-200 shadow-sm hover:shadow-md hover:border-msu-maroon/30 transition-all flex flex-col justify-between"
+        >
+          <div>
+            <div class="w-10 h-10 rounded-lg bg-red-100 text-msu-maroon flex items-center justify-center mb-3">
+              <ClipboardCheck class="w-5 h-5" />
+            </div>
+            <h3 class="font-bold text-slate-900 group-hover:text-msu-maroon transition-colors">
+              Gig Compliance
+            </h3>
+            <p class="text-xs text-slate-600 mt-1">
+              Review compliance totals, moderation activity, and export reports.
+            </p>
+          </div>
+          <div class="flex items-center text-xs font-semibold text-msu-maroon mt-4">
+            <span>View compliance report</span>
             <ArrowUpRight class="w-4 h-4 ml-1" />
           </div>
         </router-link>
