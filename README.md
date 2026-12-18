@@ -95,6 +95,38 @@ For production deployments with `DB_SYNCHRONIZE=false`, apply the housing applic
 
 ---
 
+## API Database Migrations
+
+The API has a separate TypeORM CLI DataSource at `api/src/database/data-source.ts`. It reuses the PostgreSQL settings from `api/src/config/database.config.ts`, but always sets `synchronize` and `migrationsRun` to `false`. Migrations are run explicitly; the API does not run them automatically at startup.
+
+The CLI loads `api/.env` when that file exists, then uses the existing `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, and `DB_LOGGING` variables. Environment variables already supplied by the shell or deployment environment take precedence. If there is no `api/.env`, provide the variables through the environment.
+
+Before adopting migrations for an existing local database, make sure its current schema is already present. The CLI DataSource never synchronizes it. However, the existing NestJS configuration enables synchronization whenever `NODE_ENV` is not `production`, even if `DB_SYNCHRONIZE=false`. This infrastructure intentionally leaves that runtime behavior unchanged. Do not start an API build containing new schema entities against a migration-managed database until the runtime synchronization policy has been addressed separately.
+
+Run the commands below from the repository root:
+
+```bash
+# Generate a migration after changing entities; review the generated file before running it.
+npm --prefix api run migration:generate -- src/database/migrations/DescribeTheChange
+
+# Show all migrations and whether each has been executed.
+npm --prefix api run migration:show
+
+# Apply pending migrations to the database selected by the environment.
+npm --prefix api run migration:run
+
+# Revert the latest applied migration.
+npm --prefix api run migration:revert
+```
+
+Entity discovery covers `api/src/modules/**/*.entity.ts` in TypeScript development and the corresponding `api/dist/modules/**/*.entity.js` files after compilation. Migration discovery similarly supports TypeScript and compiled JavaScript under `api/src/database/migrations` or `api/dist/database/migrations`.
+
+Existing application tables and rows are not reset by this setup. TypeORM records applied migrations in its `migrations` table and executes only migrations that have not been recorded. Review generated migrations carefully and verify the selected database before running them; a migration can still alter or drop schema objects if its contents explicitly request that. Back up important databases before applying schema changes.
+
+This repository does not yet have a baseline migration for its existing schema. Migrations added from this point should be incremental changes against the existing schema; a fresh production database still needs a separately planned baseline setup.
+
+---
+
 ## 🔐 Identity & Authentication
 
 - **Institutional Domain Constraint**: Restricts Google OAuth to `@msu.edu.ph` accounts.
