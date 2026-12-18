@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useRoute } from 'vue-router';
 import { computed } from 'vue';
 import { useAuthStore } from '../../stores/auth';
 import {
@@ -14,7 +13,6 @@ import {
   ClipboardCheck,
 } from 'lucide-vue-next';
 
-const route = useRoute();
 const authStore = useAuthStore();
 
 const defaultNavigationClass = 'text-slate-400 hover:bg-slate-800 hover:text-white';
@@ -28,7 +26,6 @@ const navigation = computed(() =>
       studentOnly: false,
       adminOnly: false,
       class: defaultNavigationClass,
-
     },
     {
       name: 'Housing Directory',
@@ -48,7 +45,6 @@ const navigation = computed(() =>
     {
       name: 'Billing & Utilities',
       path: '/billing',
-      icon: Receipt,
       studentOnly: false,
       adminOnly: false,
       class: defaultNavigationClass,
@@ -82,7 +78,14 @@ const navigation = computed(() =>
       path: '/admin/maintenance-reports',
       icon: BarChart3,
       class: defaultNavigationClass,
-      isAdminOnly: true,
+      adminOnly: true,
+    },
+    {
+      name: 'Gig Compliance',
+      path: '/admin/compliance',
+      icon: ClipboardCheck,
+      class: defaultNavigationClass,
+      adminOnly: true,
     },
     {
       name: 'Housing Application',
@@ -96,6 +99,7 @@ const navigation = computed(() =>
       path: '/applications/review',
       icon: ClipboardCheck,
       reviewAccess: true,
+      class: defaultNavigationClass,
     },
   ].filter((item) => {
     const entry = item as {

@@ -12,6 +12,7 @@ import LoginView from '../views/LoginView.vue';
 import RegisterView from '../views/RegisterView.vue';
 import AuthCallbackView from '../views/AuthCallbackView.vue';
 import ApplicationsReviewView from '../views/ApplicationsReviewView.vue';
+import ComplianceReportView from '../views/ComplianceReportView.vue';
 import { useAuthStore } from '../stores/auth';
 import MaintenanceReportsView from '../views/MaintenanceReportsView.vue';
 
@@ -95,6 +96,16 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: '/admin/compliance',
+    name: 'gig-compliance',
+    component: ComplianceReportView,
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Gig Compliance Reporting',
+    },
+  },
+  {
     path: '/billing',
     name: 'billing-ledger',
     component: BillingLedgerView,
@@ -153,7 +164,7 @@ const router = createRouter({
   routes,
 });
 
-router.beforeEach(async (to, from, next) => {
+router.beforeEach(async (to) => {
   const authStore = useAuthStore();
 
   await authStore.restoreOfflineSession();
@@ -161,25 +172,17 @@ router.beforeEach(async (to, from, next) => {
   document.title = `${to.meta.title ? to.meta.title + ' | ' : ''}UniStay MSU`;
 
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
-    next({ name: 'login', query: { redirect: to.fullPath } });
-  } else if (to.meta.requiresAdmin && !authStore.isAdmin) {
-    next({ name: 'dashboard' });
-  } else if (to.meta.guestOnly && authStore.isAuthenticated) {
-    next({ name: 'dashboard' });
-    } else if (
-    (to.meta.requiresManager && !authStore.isManager) ||
-    (to.meta.studentOnly && !authStore.isStudent)
-  ) {
-    next({ name: 'dashboard' });
-  } else {
-    next();
+    return {
+      name: 'login',
+      query: { redirect: to.fullPath },
+    };
   }
 
   if (to.meta.guestOnly && authStore.isAuthenticated) {
     return { name: 'dashboard' };
   }
 
-  if (to.meta.studentOnly && !authStore.isStudent) {
+  if (to.meta.requiresAdmin && !authStore.isAdmin) {
     return { name: 'dashboard' };
   }
 
@@ -203,7 +206,7 @@ router.beforeEach(async (to, from, next) => {
     return { name: 'dashboard' };
   }
 
-  if (to.name === 'my-applications' && !authStore.isStudent) {
+  if (to.meta.studentOnly && !authStore.isStudent) {
     return { name: 'dashboard' };
   }
 
