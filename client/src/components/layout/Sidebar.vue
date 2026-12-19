@@ -12,6 +12,7 @@ import {
   CalendarDays,
   Briefcase,
   ClipboardCheck,
+  MessageSquare,
 } from 'lucide-vue-next';
 
 const route = useRoute();
@@ -75,6 +76,13 @@ const navigation = computed(() =>
       icon: Briefcase,
       studentOnly: false,
       adminOnly: false,
+      class: defaultNavigationClass,
+    },
+    {
+      name: 'Gig Review',
+      path: '/admin/gig-review',
+      icon: MessageSquare,
+      adminOnly: true,
       class: defaultNavigationClass,
     },
     {
