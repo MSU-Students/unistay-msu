@@ -43,6 +43,14 @@ export class CreateInvoiceDto {
   @IsOptional()
   @IsString()
   utilitySplitNotes?: string;
+
+  @ApiProperty({ example: '2026-10-01' })
+  @IsDateString()
+  billingPeriodStart: string;
+
+  @ApiProperty({ example: '2026-10-31' })
+  @IsDateString()
+  billingPeriodEnd: string;
 }
 
 export class RecordPaymentDto {

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, ForbiddenException, } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ObjectLiteral, Repository, SelectQueryBuilder } from 'typeorm';
 import { Invoice, InvoiceStatus, Payment } from './entities/invoice.entity';
@@ -20,7 +20,10 @@ export class BillingService {
     private readonly housingService: HousingService,
   ) {}
 
-  async findAllInvoices(userId?: string): Promise<Invoice[]> {
+  async findAllInvoices(
+    tenantId?: string,
+    managerId?: string,
+  ): Promise<Invoice[]> {
     const qb = this.invoiceRepo.createQueryBuilder('invoice')
       .leftJoinAndSelect('invoice.tenant', 'tenant')
       .leftJoinAndSelect('invoice.property', 'property')
@@ -29,15 +32,19 @@ export class BillingService {
       .orderBy('invoice.dueDate', 'DESC')
       .addOrderBy('payments.paymentDate', 'DESC');
 
-    if (userId) {
-      qb.andWhere('tenant.id = :userId', { userId });
+    if (tenantId) {
+      qb.andWhere('tenant.id = :tenantId', { tenantId });
+    }
+
+    if (managerId) {
+      qb.andWhere('property.managerId = :managerId', { managerId});
     }
 
     const invoices = await qb.getMany();
     return invoices.map((invoice) => this.refreshInvoiceStatus(invoice));
   }
 
-  async findInvoiceById(id: string, tenantId?: string): Promise<Invoice> {
+  async findInvoiceById(id: string, tenantId?: string, managerId?: string,): Promise<Invoice> {
     const qb = this.invoiceRepo.createQueryBuilder('invoice')
       .leftJoinAndSelect('invoice.tenant', 'tenant')
       .leftJoinAndSelect('invoice.property', 'property')
@@ -48,6 +55,10 @@ export class BillingService {
 
     if (tenantId) {
       qb.andWhere('tenant.id = :tenantId', { tenantId });
+    }
+
+    if (managerId) {
+      qb.andWhere('property.managerId = :managerId', { managerId });
     }
 
     const invoice = await qb.getOne();
@@ -78,9 +89,17 @@ export class BillingService {
     return invoice;
   }
 
-  async createInvoice(dto: CreateInvoiceDto): Promise<Invoice> {
+  async createInvoice(dto: CreateInvoiceDto, createdBy: User): Promise<Invoice> {
     const tenant = await this.usersService.findById(dto.tenantId);
     const property = await this.housingService.findPropertyById(dto.propertyId);
+    if (
+      createdBy.role === Role.PROPERTY_MANAGER &&
+      property.manager?.id !== createdBy.id
+    ) {
+      throw new ForbiddenException(
+        'You can only create invoices for properties you manage.',
+      );
+    }
     const unit = dto.unitId
       ? property.units?.find((candidate) => candidate.id === dto.unitId)
       : undefined;
@@ -96,6 +115,13 @@ export class BillingService {
 
     const invoiceNumber = `INV-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
 
+    const billingPeriodStart = new Date(dto.billingPeriodStart);
+    const billingPeriodEnd = new Date(dto.billingPeriodEnd);
+
+    if (billingPeriodStart > billingPeriodEnd) {
+      throw new BadRequestException('Billing period start must be on or before the end date.', );
+    }
+
     const invoice = this.invoiceRepo.create({
       invoiceNumber,
       tenant,
@@ -110,6 +136,8 @@ export class BillingService {
       dueDate: new Date(dto.dueDate),
       utilitySplitNotes: dto.utilitySplitNotes,
       status: InvoiceStatus.UNPAID,
+      billingPeriodStart,
+      billingPeriodEnd,
     });
 
     return this.invoiceRepo.save(invoice);
@@ -119,6 +147,7 @@ export class BillingService {
     const invoice = await this.findInvoiceById(
       dto.invoiceId,
       recordedBy?.role === Role.STUDENT ? recordedBy.id : undefined,
+      recordedBy?.role === Role.PROPERTY_MANAGER ? recordedBy.id : undefined,
     );
     const outstandingBalance = Number(invoice.totalAmount) - Number(invoice.paidAmount);
     if (dto.amount <= 0 || dto.amount > outstandingBalance) {
@@ -149,7 +178,7 @@ export class BillingService {
   }
 
   // Financial summary aggregation
-  async getFinancialSummary(query: FinanceSummaryQueryDto): Promise<FinanceSummaryResponseDto> {
+  async getFinancialSummary(query: FinanceSummaryQueryDto, managerId?: string,): Promise<FinanceSummaryResponseDto> {
     const { propertyId, startDate, endDate, status } = query;
     const start = startDate ? new Date(startDate) : undefined;
     const end = endDate ? new Date(endDate) : undefined;
@@ -157,6 +186,14 @@ export class BillingService {
       end.setUTCHours(23, 59, 59, 999);
     }
     const todayIso = new Date().toISOString().slice(0, 10);
+
+    const applyManagerScope = <T extends ObjectLiteral>(qb: SelectQueryBuilder<T>,
+    ) => {
+      if (managerId) {
+        qb.innerJoin('invoice.property', 'managerScopeProperty')
+          .andWhere('managerScopeProperty.managerId = :managerId', { managerId });
+      }
+    };
 
     const applyStatusFilter = <T extends ObjectLiteral>(qb: SelectQueryBuilder<T>) => {
       if (!status || status === 'all') return;
@@ -195,6 +232,7 @@ export class BillingService {
     if (end) {
       paymentQb.andWhere('payment.paymentDate <= :end', { end: end.toISOString() });
     }
+    applyManagerScope(paymentQb);
     applyStatusFilter(paymentQb);
 
     const collectedRaw = await paymentQb.select('COALESCE(SUM(payment.amount), 0)', 'sum').getRawOne();
@@ -212,6 +250,7 @@ export class BillingService {
       invoiceQb.andWhere('invoice.createdAt <= :end', { end: end.toISOString() });
     }
 
+    applyManagerScope(invoiceQb);
     invoiceQb.andWhere('(invoice.totalAmount - COALESCE(invoice.paidAmount, 0)) > 0');
     applyStatusFilter(invoiceQb);
     const outstandingRaw = await invoiceQb.select('COALESCE(SUM(invoice.totalAmount - COALESCE(invoice.paidAmount, 0)), 0)', 'sum').getRawOne();
@@ -222,6 +261,7 @@ export class BillingService {
     if (propertyId) overdueQb.andWhere('invoice.propertyId = :propertyId', { propertyId });
     if (start) overdueQb.andWhere('invoice.createdAt >= :start', { start: start.toISOString() });
     if (end) overdueQb.andWhere('invoice.createdAt <= :end', { end: end.toISOString() });
+    applyManagerScope(overdueQb);
     overdueQb.andWhere('invoice.dueDate < :today', { today: todayIso })
       .andWhere('(invoice.totalAmount - COALESCE(invoice.paidAmount, 0)) > 0');
     applyStatusFilter(overdueQb);
@@ -237,6 +277,8 @@ export class BillingService {
       .groupBy('property.id')
       .setParameter('today', todayIso);
 
+    applyManagerScope(breakdownQb);
+
     if (propertyId) breakdownQb.andWhere('property.id = :propertyId', { propertyId });
     if (start) breakdownQb.andWhere('invoice.createdAt >= :start', { start: start.toISOString() });
     if (end) breakdownQb.andWhere('invoice.createdAt <= :end', { end: end.toISOString() });
@@ -249,6 +291,9 @@ export class BillingService {
       .select('invoice.propertyId', 'propertyId')
       .addSelect('COALESCE(SUM(payment.amount), 0)', 'collected')
       .groupBy('invoice.propertyId');
+
+    applyManagerScope(paymentBreakdownQb);
+
     if (propertyId) paymentBreakdownQb.andWhere('invoice.propertyId = :propertyId', { propertyId });
     if (start) paymentBreakdownQb.andWhere('payment.paymentDate >= :start', { start: start.toISOString() });
     if (end) paymentBreakdownQb.andWhere('payment.paymentDate <= :end', { end: end.toISOString() });
@@ -286,18 +331,20 @@ export class BillingService {
       anomalies.push({ type: 'orphan_payments', description: `${orphanCount} payment(s) without an associated invoice`, severity: 'medium' });
     }
 
-    const duplicateRefRaw = await this.paymentRepo.createQueryBuilder('payment')
-      .select('payment.offlineReferenceId', 'ref')
-      .addSelect('payment.amount', 'amount')
-      .addSelect('COUNT(1)', 'count')
-      .where('payment.offlineReferenceId IS NOT NULL')
-      .groupBy('payment.offlineReferenceId, payment.amount')
-      .having('COUNT(1) > 1')
-      .limit(10)
-      .getRawMany();
-    duplicateRefRaw.forEach(d => {
-      anomalies.push({ type: 'duplicate_payment_reference', description: `Multiple payments (${d.count}) share provider reference ${d.ref} with amount ${d.amount}`, severity: 'medium' });
-    });
+    if (!managerId) {
+      const duplicateRefRaw = await this.paymentRepo.createQueryBuilder('payment')
+        .select('payment.offlineReferenceId', 'ref')
+        .addSelect('payment.amount', 'amount')
+        .addSelect('COUNT(1)', 'count')
+        .where('payment.offlineReferenceId IS NOT NULL')
+        .groupBy('payment.offlineReferenceId, payment.amount')
+        .having('COUNT(1) > 1')
+        .limit(10)
+        .getRawMany();
+      duplicateRefRaw.forEach(d => {
+        anomalies.push({ type: 'duplicate_payment_reference', description: `Multiple payments (${d.count}) share provider reference ${d.ref} with amount ${d.amount}`, severity: 'medium' });
+      });
+    }
 
     const response: FinanceSummaryResponseDto = {
       totalCollected,

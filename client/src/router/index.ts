@@ -83,6 +83,12 @@ const routes: RouteRecordRaw[] = [
     component: AuthCallbackView,
     meta: { title: 'Authenticating...' },
   },
+  {
+    path: '/billing/invoices/:id',
+    name: 'billing-invoice',
+    component: () => import('../views/InvoiceDetailView.vue'),
+    meta: { requiresAuth: true, title: 'Bill Details'},
+  },
 ];
 
 const router = createRouter({
@@ -101,7 +107,9 @@ router.beforeEach(async (to, from, next) => {
     next({ name: 'login', query: { redirect: to.fullPath } });
   } else if (to.meta.guestOnly && authStore.isAuthenticated) {
     next({ name: 'dashboard' });
-  } else if ((to.meta.requiresManager && !authStore.isManager) || !(to.meta.studentOnly && !authStore.isStudent)) {
+  } else if (to.meta.requiresManager && !authStore.isManager) { 
+    next({ name: 'dashboard' });
+  } else if (to.meta.studentOnly && !authStore.isStudent) {
     next({ name: 'dashboard' });
   } else {
     next();

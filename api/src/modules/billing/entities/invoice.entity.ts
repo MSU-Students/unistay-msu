@@ -73,6 +73,12 @@ export class Invoice {
 
   @UpdateDateColumn()
   updatedAt: Date;
+
+  @Column({ type: 'date', nullable: true })
+  billingPeriodStart?: Date;
+
+  @Column({ type: 'date', nullable: true })
+  billingPeriodEnd?: Date;
 }
 
 export enum PaymentMethod {

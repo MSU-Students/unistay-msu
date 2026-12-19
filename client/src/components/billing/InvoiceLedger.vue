@@ -1,10 +1,61 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { CheckCircle2, Clock, Download, Printer } from 'lucide-vue-next';
 import { useBillingStore } from '../../stores/billing';
 import { Invoice, Payment } from '../../types';
 
+const route = useRoute();
 const billingStore = useBillingStore();
+
+const initialStatus = route.query.status;
+const initialSort = route.query.sort;
+
+const statusFilter = ref<'all' | 'pending' | 'paid' | 'overdue'>(
+  initialStatus === 'pending' ||
+    initialStatus === 'paid' ||
+    initialStatus === 'overdue'
+    ? initialStatus
+    : 'all',
+);
+
+const lodgerFilter = ref(
+  typeof route.query.lodger === 'string' ? route.query.lodger : '',
+);
+
+const sortBy = ref<'dueDate' | 'amount' | 'lodger'>(
+  initialSort === 'amount' || initialSort === 'lodger'
+    ? initialSort
+    : 'dueDate',
+);
+
+const visibleInvoices = computed(() => {
+  const lodgerSearch = lodgerFilter.value.trim().toLowerCase();
+
+  return [...billingStore.invoices]
+    .filter((invoice) => {
+      if (statusFilter.value === 'pending') {
+        return invoice.status === 'unpaid' || invoice.status === 'partially_paid';
+      }
+      if (statusFilter.value === 'paid') return invoice.status === 'paid';
+      if (statusFilter.value === 'overdue') return invoice.status === 'overdue';
+      return true;
+    })
+    .filter((invoice) =>
+      !lodgerSearch ||
+      invoice.tenant?.fullName?.toLowerCase().includes(lodgerSearch),
+    )
+    .sort((a, b) => {
+      if (sortBy.value === 'amount') {
+        return getOutstandingBalance(a) - getOutstandingBalance(b);
+      }
+      if (sortBy.value === 'lodger') {
+        return (a.tenant?.fullName || '').localeCompare(b.tenant?.fullName || '');
+      }
+      return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+    });
+});
+
 const printingInvoiceId = ref<string | null>(null);
 
 const csvHeaders = [
@@ -156,7 +207,36 @@ async function printInvoice(invoiceId: string) {
     >
       {{ billingStore.loadError }}
     </div>
+    <div class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
+      <label class="text-xs font-medium text-slate-600">
+        Payment status
+        <select v-model="statusFilter" class="mt-1 w-full rounded border px-3 py-2">
+          <option value="all">All statuses</option>
+          <option value="pending">Pending</option>
+          <option value="paid">Paid</option>
+          <option value="overdue">Overdue</option>
+        </select>
+      </label>
 
+      <label class="text-xs font-medium text-slate-600">
+        Lodger
+        <input
+          v-model="lodgerFilter"
+          type="search"
+          placeholder="Search lodger"
+          class="mt-1 w-full rounded border px-3 py-2"
+        />
+      </label>
+
+      <label class="text-xs font-medium text-slate-600">
+        Sort by
+        <select v-model="sortBy" class="mt-1 w-full rounded border px-3 py-2">
+          <option value="dueDate">Due date</option>
+          <option value="amount">Amount</option>
+          <option value="lodger">Lodger</option>
+        </select>
+      </label>
+    </div>
     <div class="overflow-x-auto">
       <table class="w-full min-w-[1180px] text-left text-xs">
         <thead class="border-b border-slate-200 bg-slate-50 uppercase tracking-wider text-slate-500">
@@ -174,14 +254,21 @@ async function printInvoice(invoiceId: string) {
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-if="billingStore.loading">
-            <td colspan="9" class="px-5 py-8 text-center text-slate-500">Loading billing records…</td>
+            <td colspan="9" class="px-5 py-8 text-center text-slate-500">
+              Loading billing records..
+            </td>
           </tr>
           <tr v-else-if="billingStore.invoices.length === 0">
             <td colspan="9" class="px-5 py-8 text-center text-slate-400">No billing records found.</td>
           </tr>
+          <tr v-else-if="visibleInvoices.length === 0">
+            <td colspan="9" class="px-5 py-8 text-center text-slate-400">
+              No bills match these filters.
+            </td>
+          </tr>
           <template v-else>
             <tr
-              v-for="invoice in billingStore.invoices"
+              v-for="invoice in visibleInvoices"
               :key="invoice.id"
               :class="[
                 'align-top hover:bg-slate-50',
@@ -189,6 +276,15 @@ async function printInvoice(invoiceId: string) {
               ]"
             >
               <td class="px-4 py-3">
+                <div class="mt-1 font-medium text-slate-700">
+                  Lodger: {{ invoice.tenant?.fullName || 'Unknown lodger' }}
+                </div>
+                <div class="text-slate-500">
+                  Period:
+                  {{ invoice.billingPeriodStart ? formatDate(invoice.billingPeriodStart) : '—' }}
+                  –
+                  {{ invoice.billingPeriodEnd ? formatDate(invoice.billingPeriodEnd) : '—' }}
+                </div>
                 <div class="font-semibold text-slate-800">{{ invoice.invoiceNumber }}</div>
                 <div class="mt-1 text-slate-500">{{ invoice.property?.name || 'Property' }}</div>
                 <div class="text-slate-500">Unit {{ invoice.unit?.roomNumber || '—' }}</div>
@@ -252,6 +348,20 @@ async function printInvoice(invoiceId: string) {
               </td>
               <td class="print-hidden px-4 py-3">
                 <div class="flex flex-col items-start gap-2">
+                <router-link
+                  :to="{
+                    name: 'billing-invoice',
+                    params: { id: invoice.id },
+                    query: {
+                      status: statusFilter,
+                      lodger: lodgerFilter,
+                      sort: sortBy,
+                    },
+                  }"
+                  class="font-semibold text-blue-700 hover:underline"
+                >
+                  View details
+                </router-link>
                   <button
                     type="button"
                     @click="downloadInvoice(invoice)"

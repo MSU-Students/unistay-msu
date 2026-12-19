@@ -30,28 +30,35 @@ export class BillingController {
   ) {}
 
   @Get('invoices')
-  @ApiOperation({ summary: 'List all invoices for tenant or property manager' })
+  @Roles(Role.STUDENT, Role.PROPERTY_MANAGER, Role.UNIVERSITY_ADMIN)
+  @ApiOperation({ summary: 'List invoices visible to the current user' })
   async getInvoices(@CurrentUser() user: User) {
     if (user.role === Role.STUDENT) {
       return this.billingService.findAllInvoices(user.id);
     }
+    if (user.role === Role.PROPERTY_MANAGER) {
+      return this.billingService.findAllInvoices(undefined, user.id);
+    }
+
     return this.billingService.findAllInvoices();
   }
 
   @Get('invoices/:id')
+  @Roles(Role.STUDENT, Role.PROPERTY_MANAGER, Role.UNIVERSITY_ADMIN)
   @ApiOperation({ summary: 'Get invoice details with payments' })
   async getInvoiceById(@Param('id') id: string, @CurrentUser() user: User) {
     return this.billingService.findInvoiceById(
       id,
       user.role === Role.STUDENT ? user.id : undefined,
+      user.role === Role.PROPERTY_MANAGER ? user.id : undefined,
     );
   }
 
   @Post('invoices')
   @Roles(Role.PROPERTY_MANAGER, Role.UNIVERSITY_ADMIN)
   @ApiOperation({ summary: 'Generate a new invoice with rent & utilities' })
-  async createInvoice(@Body() dto: CreateInvoiceDto) {
-    return this.billingService.createInvoice(dto);
+  async createInvoice(@Body() dto: CreateInvoiceDto, @CurrentUser() user: User,) {
+    return this.billingService.createInvoice(dto, user);
   }
 
   @Post('payments')
@@ -78,7 +85,14 @@ export class BillingController {
   @Get('admin/summary')
   @Roles(Role.PROPERTY_MANAGER, Role.UNIVERSITY_ADMIN)
   @ApiOperation({ summary: 'Admin financial summary: collected, outstanding, overdue with filters and anomalies' })
-  async getFinancialSummary(@Query() query: FinanceSummaryQueryDto): Promise<FinanceSummaryResponseDto> {
-    return this.billingService.getFinancialSummary(query);
+  async getFinancialSummary(
+    @Query() query: FinanceSummaryQueryDto,
+    @CurrentUser() user: User,
+  ): Promise<FinanceSummaryResponseDto> {
+    return this.billingService.getFinancialSummary(
+      query,
+      user.role === Role.PROPERTY_MANAGER ? user.id : undefined,
+    );
   }
+  
 }

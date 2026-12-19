@@ -135,6 +135,8 @@ export interface Invoice {
   utilitySplitNotes?: string;
   payments?: Payment[];
   createdAt: string;
+  billingPeriodStart?: string;
+  billingPeriodEnd?: string;
 }
 
 export type FinancePaymentStatus = InvoiceStatus | 'all';
