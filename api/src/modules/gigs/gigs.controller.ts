@@ -33,6 +33,16 @@ export class GigsController {
     return this.gigsService.findAllGigs(category);
   }
 
+  @Get('admin/activity-metrics')
+  @Roles(Role.UNIVERSITY_ADMIN)
+  @ApiOperation({ summary: 'Get gig activity counts by category' })
+  async getActivityMetrics(
+    @Query('startDate') startDate: string,
+    @Query('endDate') endDate: string,
+  ) {
+    return this.gigsService.getActivityMetrics(startDate, endDate);
+  }
+
   @Public()
   @Get(':id')
   @ApiOperation({ summary: 'Get single gig details' })

@@ -85,6 +85,13 @@ const navigation = computed(() =>
       isAdminOnly: true,
     },
     {
+      name: 'Gig Activity Metrics',
+      path: '/admin/gigs/activity',
+      icon: BarChart3,
+      adminOnly: true,
+      class: defaultNavigationClass,
+    },
+    {
       name: 'Housing Application',
       path: '/housing/apply',
       icon: ClipboardList,

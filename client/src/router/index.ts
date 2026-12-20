@@ -14,6 +14,7 @@ import AuthCallbackView from '../views/AuthCallbackView.vue';
 import ApplicationsReviewView from '../views/ApplicationsReviewView.vue';
 import { useAuthStore } from '../stores/auth';
 import MaintenanceReportsView from '../views/MaintenanceReportsView.vue';
+import GigActivityMetricsView from '../views/GigActivityMetricsView.vue';
 
 const routes: RouteRecordRaw[] = [
   {
@@ -134,6 +135,16 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       title: 'Gig Board',
+    },
+  },
+  {
+    path: '/admin/gigs/activity',
+    name: 'gig-activity-metrics',
+    component: GigActivityMetricsView,
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Gig Activity Metrics',
     },
   },
   {

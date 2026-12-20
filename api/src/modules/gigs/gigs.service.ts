@@ -1,4 +1,8 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Gig, GigApplication, GigStatus } from './entities/gig.entity';
@@ -26,6 +30,58 @@ export class GigsService {
     }
 
     return qb.getMany();
+  }
+
+  async getActivityMetrics(
+    startDate: string,
+    endDate: string,
+  ): Promise<{
+    total: number;
+    categories: Array<{ category: string; count: number }>;
+    filters: { startDate: string; endDate: string };
+  }> {
+    const start = this.parseDateOnly(startDate, 'startDate');
+    const end = this.parseDateOnly(endDate, 'endDate');
+
+    if (end < start) {
+      throw new BadRequestException('endDate must be on or after startDate');
+    }
+
+    const endExclusive = new Date(end);
+    endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
+    const rows = await this.gigRepo
+      .createQueryBuilder('gig')
+      .select('gig.category', 'category')
+      .addSelect('COUNT(gig.id)', 'count')
+      .where('gig.createdAt >= :startDate', { startDate: start })
+      .andWhere('gig.createdAt < :endDateExclusive', { endDateExclusive: endExclusive })
+      .groupBy('gig.category')
+      .orderBy('gig.category', 'ASC')
+      .getRawMany<{ category: string; count: string }>();
+
+    const categories = rows.map(({ category, count }) => ({
+      category,
+      count: Number(count),
+    }));
+
+    return {
+      total: categories.reduce((sum, item) => sum + item.count, 0),
+      categories,
+      filters: { startDate, endDate },
+    };
+  }
+
+  private parseDateOnly(value: string, field: string): Date {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) {
+      throw new BadRequestException(`${field} must use YYYY-MM-DD format`);
+    }
+
+    const date = new Date(`${value}T00:00:00.000Z`);
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+      throw new BadRequestException(`${field} must be a valid calendar date`);
+    }
+
+    return date;
   }
 
   async findGigById(id: string): Promise<Gig> {
