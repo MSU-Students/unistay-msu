@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { Gig } from '../types';
+import { Gig, GigFlag, GigFlagAdminAction, GigFlagReason, GigFlagStatus } from '../types';
 import apiClient from '../api/client';
 import { db } from '../db';
 import { syncEngine } from '../db/sync-engine';
@@ -56,11 +56,42 @@ export const useGigsStore = defineStore('gigs', () => {
     };
   }
 
+  async function createFlag(
+    gigId: string,
+    reasonCategory: GigFlagReason,
+    details?: string,
+  ): Promise<{ flag: GigFlag; alreadyFlagged: boolean }> {
+    const res = await apiClient.post(`/gigs/${gigId}/flags`, {
+      reasonCategory,
+      details,
+    });
+    return res.data.data;
+  }
+
+  async function fetchFlagQueue(filters: {
+    reason?: GigFlagReason;
+    status?: GigFlagStatus;
+  } = {}): Promise<GigFlag[]> {
+    const res = await apiClient.get('/gigs/flags/queue', { params: filters });
+    return res.data.data;
+  }
+
+  async function reviewFlag(
+    flagId: string,
+    action: GigFlagAdminAction,
+  ): Promise<GigFlag> {
+    const res = await apiClient.patch(`/gigs/flags/${flagId}`, { action });
+    return res.data.data;
+  }
+
   return {
     gigs,
     loading,
     fetchGigs,
     createGig,
     applyForGig,
+    createFlag,
+    fetchFlagQueue,
+    reviewFlag,
   };
 });

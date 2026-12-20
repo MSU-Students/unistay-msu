@@ -43,6 +43,9 @@ export class Gig {
   })
   status: GigStatus;
 
+  @Column({ default: false })
+  isHidden: boolean;
+
   @ManyToOne(() => User, { eager: true })
   postedBy: User;
 

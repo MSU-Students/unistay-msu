@@ -2,11 +2,22 @@
 import { ref, onMounted } from 'vue';
 import AppLayout from '../components/layout/AppLayout.vue';
 import { useGigsStore } from '../stores/gigs';
-import { Briefcase, Plus, DollarSign, MapPin, CheckCircle2 } from 'lucide-vue-next';
+import { useAuthStore } from '../stores/auth';
+import { GigFlagReason } from '../types';
+import { Briefcase, Plus, MapPin, Flag } from 'lucide-vue-next';
 
 const gigsStore = useGigsStore();
+const authStore = useAuthStore();
 
 const showPostModal = ref(false);
+const showFlagModal = ref(false);
+const selectedGigId = ref<string | null>(null);
+const flagReason = ref<GigFlagReason | ''>('');
+const flagDetails = ref('');
+const flagSubmitting = ref(false);
+const flagError = ref<string | null>(null);
+const adminIndicatorError = ref<string | null>(null);
+const flaggedGigIds = ref<string[]>([]);
 const title = ref('');
 const description = ref('');
 const category = ref('Delivery & Errands');
@@ -14,8 +25,26 @@ const compensation = ref(150);
 const locationNote = ref('Commercial Center to Dorm 2');
 const feedback = ref<string | null>(null);
 
-onMounted(() => {
-  gigsStore.fetchGigs();
+const flagReasons: GigFlagReason[] = [
+  'Policy Violation',
+  'Suspicious / Scam',
+  'Inappropriate Content',
+  'Safety Concern',
+  'Spam / Duplicate',
+  'Pricing / Fee Issue',
+  'Other',
+];
+
+onMounted(async () => {
+  await gigsStore.fetchGigs();
+  if (authStore.isAdmin) {
+    try {
+      const flags = await gigsStore.fetchFlagQueue();
+      flaggedGigIds.value = [...new Set(flags.map((flag) => flag.gig.id))];
+    } catch {
+      adminIndicatorError.value = 'Admin flag indicators are unavailable. The gig board is still usable.';
+    }
+  }
 });
 
 async function handlePostGig() {
@@ -38,6 +67,49 @@ async function handleApply(gigId: string) {
   feedback.value = res.online
     ? 'Application submitted to the gig poster.'
     : res.message || 'Application queued offline in Dexie.';
+}
+
+function openFlagModal(gigId: string) {
+  selectedGigId.value = gigId;
+  flagReason.value = '';
+  flagDetails.value = '';
+  flagError.value = null;
+  showFlagModal.value = true;
+}
+
+async function submitFlag() {
+  if (!selectedGigId.value || !flagReason.value) {
+    flagError.value = 'Select a reason before submitting.';
+    return;
+  }
+  if (flagReason.value === 'Other' && !flagDetails.value.trim()) {
+    flagError.value = 'Please add brief details when selecting Other.';
+    return;
+  }
+
+  flagSubmitting.value = true;
+  flagError.value = null;
+  try {
+    const result = await gigsStore.createFlag(
+      selectedGigId.value,
+      flagReason.value,
+      flagDetails.value.trim() || undefined,
+    );
+    feedback.value = result.alreadyFlagged
+      ? 'You have already flagged this gig. It is awaiting review.'
+      : 'Gig flagged successfully and sent for review.';
+    showFlagModal.value = false;
+    if (authStore.isAdmin && !flaggedGigIds.value.includes(selectedGigId.value)) {
+      flaggedGigIds.value.push(selectedGigId.value);
+    }
+  } catch (error) {
+    const responseMessage = (
+      error as { response?: { data?: { error?: { message?: string } } } }
+    ).response?.data?.error?.message;
+    flagError.value = responseMessage || 'Unable to flag this gig. Please try again.';
+  } finally {
+    flagSubmitting.value = false;
+  }
 }
 </script>
 
@@ -62,6 +134,9 @@ async function handleApply(gigId: string) {
       <div v-if="feedback" class="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-lg flex items-center justify-between">
         <span>{{ feedback }}</span>
         <button @click="feedback = null" class="font-bold underline">Dismiss</button>
+      </div>
+      <div v-if="adminIndicatorError" role="alert" class="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-lg">
+        {{ adminIndicatorError }}
       </div>
 
       <!-- Post Gig Modal -->
@@ -118,7 +193,10 @@ async function handleApply(gigId: string) {
 
       <!-- Gigs Grid -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        <div v-if="gigsStore.gigs.length === 0" class="col-span-full bg-white p-8 text-center text-slate-400 text-xs rounded-xl border">
+        <div v-if="gigsStore.loading" class="col-span-full bg-white p-8 text-center text-slate-500 text-xs rounded-xl border">
+          Loading gigs…
+        </div>
+        <div v-else-if="gigsStore.gigs.length === 0" class="col-span-full bg-white p-8 text-center text-slate-400 text-xs rounded-xl border">
           No open student gigs currently available.
         </div>
 
@@ -137,6 +215,12 @@ async function handleApply(gigId: string) {
               </span>
             </div>
 
+            <span
+              v-if="authStore.isAdmin && flaggedGigIds.includes(gig.id)"
+              class="inline-flex items-center gap-1 mt-2 rounded bg-rose-100 px-2 py-1 text-[10px] font-semibold text-rose-800"
+            >
+              <Flag class="h-3 w-3" /> Flagged for review
+            </span>
             <h3 class="font-bold text-slate-900 text-sm mt-2">{{ gig.title }}</h3>
             <p class="text-xs text-slate-600 mt-1 line-clamp-3">{{ gig.description }}</p>
 
@@ -150,16 +234,78 @@ async function handleApply(gigId: string) {
             <span class="text-[11px] text-slate-400">
               Posted {{ new Date(gig.createdAt).toLocaleDateString() }}
             </span>
-            <button
-              v-if="gig.status === 'open'"
-              @click="handleApply(gig.id)"
-              class="bg-msu-maroon hover:bg-msu-darkmaroon text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors"
-            >
-              Accept Gig
-            </button>
-            <span v-else class="text-xs font-semibold uppercase text-slate-400">{{ gig.status }}</span>
+            <div class="flex items-center gap-2">
+              <button
+                @click="openFlagModal(gig.id)"
+                class="inline-flex items-center gap-1 rounded border border-rose-200 px-2 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+              >
+                <Flag class="h-3.5 w-3.5" /> Flag
+              </button>
+              <button
+                v-if="gig.status === 'open'"
+                @click="handleApply(gig.id)"
+                class="bg-msu-maroon hover:bg-msu-darkmaroon text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors"
+              >
+                Accept Gig
+              </button>
+              <span v-else class="text-xs font-semibold uppercase text-slate-400">{{ gig.status }}</span>
+            </div>
           </div>
         </div>
+      </div>
+
+      <div
+        v-if="showFlagModal"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="flag-gig-title"
+      >
+        <form @submit.prevent="submitFlag" class="w-full max-w-lg space-y-4 rounded-xl bg-white p-6 shadow-xl">
+          <div>
+            <h2 id="flag-gig-title" class="text-lg font-bold text-slate-900">Flag this gig</h2>
+            <p class="mt-1 text-sm text-slate-600">Choose the closest reason. Reports are reviewed by the university.</p>
+          </div>
+          <div>
+            <label for="flag-reason" class="mb-1 block text-sm font-medium text-slate-700">Reason</label>
+            <select
+              id="flag-reason"
+              v-model="flagReason"
+              required
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            >
+              <option value="" disabled>Select a reason</option>
+              <option v-for="reason in flagReasons" :key="reason" :value="reason">{{ reason }}</option>
+            </select>
+          </div>
+          <div>
+            <label for="flag-details" class="mb-1 block text-sm font-medium text-slate-700">
+              Notes {{ flagReason === 'Other' ? '(required)' : '(optional)' }}
+            </label>
+            <textarea
+              id="flag-details"
+              v-model="flagDetails"
+              rows="3"
+              maxlength="1000"
+              :required="flagReason === 'Other'"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              placeholder="Share brief context to help the review."
+            />
+          </div>
+          <p v-if="flagError" role="alert" class="rounded bg-rose-50 p-2 text-sm text-rose-700">{{ flagError }}</p>
+          <div class="flex justify-end gap-2">
+            <button
+              type="button"
+              @click="showFlagModal = false"
+              class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100"
+            >Cancel</button>
+            <button
+              type="submit"
+              :disabled="flagSubmitting"
+              class="rounded-lg bg-msu-maroon px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            >{{ flagSubmitting ? 'Submitting…' : 'Submit flag' }}</button>
+          </div>
+        </form>
       </div>
     </div>
   </AppLayout>

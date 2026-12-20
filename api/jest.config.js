@@ -5,7 +5,7 @@ module.exports = {
   moduleFileExtensions: ['ts', 'js', 'json'],
   transform: {
     '^.+\\.tsx?$': [
-      '<rootDir>/../node_modules/ts-jest',
+      require.resolve('ts-jest'),
       {
         tsconfig: '<rootDir>/tsconfig.json',
       },

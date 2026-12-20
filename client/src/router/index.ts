@@ -14,6 +14,7 @@ import AuthCallbackView from '../views/AuthCallbackView.vue';
 import ApplicationsReviewView from '../views/ApplicationsReviewView.vue';
 import { useAuthStore } from '../stores/auth';
 import MaintenanceReportsView from '../views/MaintenanceReportsView.vue';
+import AdminGigFlagsView from '../views/AdminGigFlagsView.vue';
 
 const routes: RouteRecordRaw[] = [
   {
@@ -117,6 +118,16 @@ const routes: RouteRecordRaw[] = [
     name: 'maintenance-reports',
     component: MaintenanceReportsView,
     meta: { requiresAuth: true, requiresAdmin: true, title: 'Maintenance Reports' },
+  },
+  {
+    path: '/admin/gigs/flags',
+    name: 'admin-gig-flags',
+    component: AdminGigFlagsView,
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Flagged Gigs Review Queue',
+    },
   },
   {
     path: '/facilities',
