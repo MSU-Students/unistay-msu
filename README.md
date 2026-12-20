@@ -91,7 +91,7 @@ Or run individually:
 - **API (NestJS)**: `npm run dev:api` (Runs on `http://localhost:3000`, OpenAPI Swagger at `http://localhost:3000/api/docs`)
 - **Client (Vue 3 / Vite)**: `npm run dev:client` (Runs on `http://localhost:5173`)
 
-For production deployments with `DB_SYNCHRONIZE=false`, apply the housing application monitoring migration by setting `DB_MIGRATIONS_RUN=true` during API startup.
+For production deployments with `DB_SYNCHRONIZE=false`, apply pending database migrations (including housing application monitoring and gig flag review) by setting `DB_MIGRATIONS_RUN=true` during API startup.
 
 ---
 

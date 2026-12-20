@@ -14,6 +14,7 @@ import {
   Database,
   ArrowUpRight,
   BarChart3,
+  Flag,
 } from 'lucide-vue-next';
 
 const authStore = useAuthStore();
@@ -138,6 +139,28 @@ onMounted(async () => {
           </div>
           <div class="flex items-center text-xs font-semibold text-emerald-700 mt-4">
             <span>Manage billing</span>
+            <ArrowUpRight class="w-4 h-4 ml-1" />
+          </div>
+        </router-link>
+
+        <router-link
+          v-if="authStore.isAdmin"
+          to="/admin/gigs/flags"
+          class="group bg-white p-6 rounded-xl border border-slate-200 shadow-sm hover:shadow-md hover:border-msu-maroon/30 transition-all flex flex-col justify-between"
+        >
+          <div>
+            <div class="w-10 h-10 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center mb-3">
+              <Flag class="w-5 h-5" />
+            </div>
+            <h3 class="font-bold text-slate-900 group-hover:text-rose-700 transition-colors">
+              Flagged Gigs Review
+            </h3>
+            <p class="text-xs text-slate-600 mt-1">
+              Review student gig reports, record moderation actions, and hide unsafe listings.
+            </p>
+          </div>
+          <div class="flex items-center text-xs font-semibold text-rose-700 mt-4">
+            <span>Open review queue</span>
             <ArrowUpRight class="w-4 h-4 ml-1" />
           </div>
         </router-link>

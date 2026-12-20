@@ -12,6 +12,7 @@ import {
   CalendarDays,
   Briefcase,
   ClipboardCheck,
+  Flag,
 } from 'lucide-vue-next';
 
 const route = useRoute();
@@ -83,6 +84,13 @@ const navigation = computed(() =>
       icon: BarChart3,
       class: defaultNavigationClass,
       isAdminOnly: true,
+    },
+    {
+      name: 'Flagged Gigs Review',
+      path: '/admin/gigs/flags',
+      icon: Flag,
+      adminOnly: true,
+      class: defaultNavigationClass,
     },
     {
       name: 'Housing Application',

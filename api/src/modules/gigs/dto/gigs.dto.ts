@@ -1,6 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsNumber, IsOptional, IsString, IsUUID } from 'class-validator';
+import {
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
 import { GigStatus } from '../entities/gig.entity';
+import {
+  GigFlagAdminAction,
+  GigFlagReason,
+  GigFlagStatus,
+} from '../entities/gig-flag.entity';
 
 export class CreateGigDto {
   @ApiProperty({ example: 'Need someone to pick up biology book from CNSM Library' })
@@ -36,4 +48,34 @@ export class UpdateGigStatusDto {
   @ApiProperty({ enum: GigStatus })
   @IsEnum(GigStatus)
   status: GigStatus;
+}
+
+export class CreateGigFlagDto {
+  @ApiProperty({ enum: GigFlagReason })
+  @IsEnum(GigFlagReason)
+  reasonCategory: GigFlagReason;
+
+  @ApiPropertyOptional({ maxLength: 1000 })
+  @ValidateIf((dto: CreateGigFlagDto) => dto.details !== undefined)
+  @IsString()
+  @MaxLength(1000)
+  details?: string;
+}
+
+export class GigFlagQueueQueryDto {
+  @ApiPropertyOptional({ enum: GigFlagReason })
+  @IsOptional()
+  @IsEnum(GigFlagReason)
+  reason?: GigFlagReason;
+
+  @ApiPropertyOptional({ enum: GigFlagStatus })
+  @IsOptional()
+  @IsEnum(GigFlagStatus)
+  status?: GigFlagStatus;
+}
+
+export class ReviewGigFlagDto {
+  @ApiProperty({ enum: GigFlagAdminAction })
+  @IsEnum(GigFlagAdminAction)
+  action: GigFlagAdminAction;
 }

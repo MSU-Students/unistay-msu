@@ -303,6 +303,32 @@ export interface Gig {
   postedBy: User;
   assignedTo?: User;
   createdAt: string;
+  isHidden?: boolean;
+}
+
+export type GigFlagReason =
+  | 'Policy Violation'
+  | 'Suspicious / Scam'
+  | 'Inappropriate Content'
+  | 'Safety Concern'
+  | 'Spam / Duplicate'
+  | 'Pricing / Fee Issue'
+  | 'Other';
+
+export type GigFlagStatus = 'pending_review' | 'under_review' | 'dismissed';
+export type GigFlagAdminAction = 'under_review' | 'dismiss' | 'suspend_gig';
+
+export interface GigFlag {
+  id: string;
+  gig: Gig;
+  flaggedBy: Pick<User, 'id' | 'fullName' | 'email'>;
+  reasonCategory: GigFlagReason;
+  details?: string;
+  status: GigFlagStatus;
+  createdAt: string;
+  reviewedAt?: string;
+  reviewedById?: string;
+  adminAction?: GigFlagAdminAction;
 }
 
 export interface OfflineSyncItem {
