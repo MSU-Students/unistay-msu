@@ -77,6 +77,21 @@ export const useHousingStore = defineStore('housing', () => {
     }
   }
 
+  async function fetchApplicationById(id: string) {
+    applicationsLoading.value = true;
+    applicationsError.value = null;
+    try {
+      const res = await apiClient.get(`/housing/applications/${id}`);
+      return res.data.data;
+    } catch (err) {
+      applicationsError.value =
+        err instanceof Error ? err.message : 'Unable to load your application. Please try again.';
+      return null;
+    } finally {
+      applicationsLoading.value = false;
+    }
+  }
+
   async function fetchPropertyById(id: string) {
     loading.value = true;
     try {
@@ -330,6 +345,7 @@ export const useHousingStore = defineStore('housing', () => {
     fetchPropertyById,
     submitApplication,
     fetchMyApplications,
+    fetchApplicationById,
     fetchAdminApplicationReport,
     updateApplicationStatus,
     updateApplicationCompliance,
