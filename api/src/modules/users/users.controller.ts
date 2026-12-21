@@ -51,6 +51,7 @@ export class UsersController {
   @Patch(':id/role')
   @Roles(Role.UNIVERSITY_ADMIN)
   @ApiOperation({ summary: 'Update user role (Admin only)' })
+
   async updateRole(
     @Param('id') id: string,
     @Body('role') role: Role,
@@ -58,3 +59,7 @@ export class UsersController {
     return this.usersService.updateRole(id, role);
   }
 }
+function ApiBody(arg0: { schema: { type: string; enum: unknown[]; }; }): (target: UsersController, propertyKey: "updateRole", descriptor: TypedPropertyDescriptor<(id: string, role: Role) => Promise<User>>) => void | TypedPropertyDescriptor<...> {
+  throw new Error('Function not implemented.');
+}
+
