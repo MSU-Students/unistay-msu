@@ -9,6 +9,15 @@ import { useHousingStore } from '../stores/housing';
 import type { HousingApplicationDraft } from '../types';
 import { useRoute } from 'vue-router';
 
+const files = ref<File[]>([]);
+
+function handleFileChange(event: Event) {
+  const target = event.target as HTMLInputElement;
+  if (target.files) {
+    files.value = Array.from(target.files);
+  }
+}
+
 const route = useRoute();
 const authStore = useAuthStore();
 const housingStore = useHousingStore();
@@ -253,8 +262,12 @@ async function submitApplication() {
       form.value.propertyId,
       formatApplicationRemarks(form.value),
     );
+    //upload supporting documents
+    if (files.value.length > 0) {
+      await housingStore.uploadSupportingDocuments(form.value.propertyId, files.value);
+    }
     submitted.value = true;
-
+  
     try {
       await db.applicationDrafts.delete(draftId);
       loadedDraft.value = false;
@@ -545,6 +558,26 @@ onMounted(async () => {
             <div class="sm:col-span-2">
               <label for="otherPreferences" class="mb-1.5 block text-sm font-medium text-slate-700">Other Relevant Housing Preferences <span class="font-normal text-slate-500">(optional)</span></label>
               <textarea id="otherPreferences" v-model.trim="form.otherPreferences" rows="4" :class="inputClass('otherPreferences')" placeholder="Share accessibility needs, preferred amenities, proximity requirements, or other details." />
+            </div>
+          </div>
+        </section>
+
+        <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="attachments-heading">
+          <div class="border-b border-slate-100 bg-slate-50 px-5 py-4 sm:px-6">
+            <p class="text-xs font-semibold uppercase tracking-wider text-msu-maroon">Section 4</p>
+            <h2 id="attachments-heading" class="mt-1 text-lg font-bold text-slate-900">Attachments</h2>
+            <p class="mt-1 text-sm text-slate-600">Upload any relevant documents to support your housing application.</p>
+          </div>
+          <div class="grid grid-cols-1 gap-4 p-5 sm:p-6">
+            <div>
+              <label for="attachments" class="mb-1.5 block text-sm font-medium text-slate-700">Upload Files</label>
+              <input id="attachments" type="file" multiple @change="handleFileChange" class="block w-full text-sm text-slate-500 file:mr-4 file:rounded-lg file:border file:border-slate-300 file:bg-white file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-50" />
+              <p v-if="files.length > 0" class="mt-2 text-sm text-slate-600">
+                Selected files:
+                <ul class="list-disc pl-5">
+                  <li v-for="(file, index) in files" :key="index">{{ file.name }}</li>
+                </ul>
+              </p>
             </div>
           </div>
         </section>

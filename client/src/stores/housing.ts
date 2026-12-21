@@ -315,6 +315,19 @@ export const useHousingStore = defineStore('housing', () => {
     }
   }
 
+  async function uploadSupportingDocuments(propertyId: string, files: File[]) {
+    try {
+      const formData = new FormData();
+      files.forEach((file) => {
+        formData.append('documents', file);
+      });
+      await apiClient.post(`/housing/properties/${propertyId}/supporting-documents`, formData);
+    } catch (err) {
+      console.warn('[HousingStore] Unable to upload supporting documents', err);
+      throw err;
+    }
+  }
+
   return {
     properties,
     applications,
@@ -335,6 +348,7 @@ export const useHousingStore = defineStore('housing', () => {
     updateApplicationCompliance,
     fetchMyResidence,
     fetchApplicationsForReview,
+    uploadSupportingDocuments,
   };
 });
 
