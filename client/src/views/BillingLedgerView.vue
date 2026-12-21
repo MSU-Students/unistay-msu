@@ -71,6 +71,8 @@ const summaryPropertyId = ref('');
 const summaryStartDate = ref('');
 const summaryEndDate = ref('');
 const summaryStatus = ref<FinancePaymentStatus>('all');
+const selectedInvoicesPropertyId = ref('');
+const propertyInvoicesError = ref<string | null>(null);
 
 const selectedInvoice = computed(() =>
   billingStore.invoices.find((invoice: Invoice) => invoice.id === selectedInvoiceId.value),
@@ -310,6 +312,28 @@ async function fetchFinanceSummary() {
     summaryLoading.value = false;
   }
 }
+
+async function loadPropertyInvoices() {
+  propertyInvoicesError.value = null;
+
+  if (!selectedInvoicesPropertyId.value) {
+    billingStore.propertyInvoices = [];
+    return;
+  }
+
+  try {
+    await billingStore.fetchPropertyInvoices(
+      selectedInvoicesPropertyId.value,
+    );
+  } catch (error) {
+    billingStore.propertyInvoices = [];
+
+    propertyInvoicesError.value = requestErrorMessage(
+      error,
+      'Unable to load invoices for this property.',
+    );
+  }
+}
 </script>
 
 <template>
@@ -479,6 +503,137 @@ async function fetchFinanceSummary() {
       </section>
 
       <div class="grid grid-cols-1 gap-6 lg:grid-cols-3 print-hidden">
+        <!-- Property-specific invoices -->
+<section
+  v-if="canCreateInvoices"
+  class="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-lg font-bold text-slate-900">
+        Property Invoices
+      </h2>
+      <p class="text-xs text-slate-600">
+        View all invoices associated with a selected property.
+      </p>
+    </div>
+
+    <div class="w-full sm:w-64">
+      <label
+        for="property-invoices"
+        class="mb-1 block text-xs font-medium text-slate-600"
+      >
+        Select property
+      </label>
+
+      <select
+        id="property-invoices"
+        v-model="selectedInvoicesPropertyId"
+        @change="loadPropertyInvoices"
+        :disabled="billingStore.propertyInvoicesLoading"
+        class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+      >
+        <option value="">Select a property</option>
+
+        <option
+          v-for="property in billingStore.invoiceProperties"
+          :key="property.id"
+          :value="property.id"
+        >
+          {{ property.name }}
+        </option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div
+    v-if="billingStore.propertyInvoicesLoading"
+    class="py-6 text-center text-xs text-slate-500"
+  >
+    Loading property invoices...
+  </div>
+
+  <!-- Error -->
+  <div
+    v-else-if="propertyInvoicesError"
+    role="alert"
+    class="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800"
+  >
+    {{ propertyInvoicesError }}
+  </div>
+
+  <!-- No property selected -->
+  <div
+    v-else-if="!selectedInvoicesPropertyId"
+    class="py-6 text-center text-xs text-slate-500"
+  >
+    Select a property to view its invoices.
+  </div>
+
+  <!-- No invoices -->
+  <div
+    v-else-if="billingStore.propertyInvoices.length === 0"
+    class="py-6 text-center text-xs text-slate-500"
+  >
+    No invoices found for this property.
+  </div>
+
+  <!-- Invoice table -->
+  <div
+    v-else
+    class="overflow-x-auto"
+  >
+    <table class="w-full text-left text-xs">
+      <thead class="border-b border-slate-200 bg-slate-50 text-slate-600">
+        <tr>
+          <th class="px-4 py-3 font-semibold">Invoice Number</th>
+          <th class="px-4 py-3 font-semibold">Due Date</th>
+          <th class="px-4 py-3 font-semibold">Total Amount</th>
+          <th class="px-4 py-3 font-semibold">Paid Amount</th>
+          <th class="px-4 py-3 font-semibold">Balance</th>
+          <th class="px-4 py-3 font-semibold">Status</th>
+        </tr>
+      </thead>
+
+      <tbody class="divide-y divide-slate-100">
+        <tr
+          v-for="invoice in billingStore.propertyInvoices"
+          :key="invoice.id"
+          class="hover:bg-slate-50"
+        >
+          <td class="px-4 py-3 font-medium text-slate-800">
+            {{ invoice.invoiceNumber }}
+          </td>
+
+          <td class="px-4 py-3 text-slate-600">
+            {{ invoice.dueDate }}
+          </td>
+
+          <td class="px-4 py-3">
+            ₱{{ formatMoney(invoice.totalAmount) }}
+          </td>
+
+          <td class="px-4 py-3">
+            ₱{{ formatMoney(invoice.paidAmount) }}
+          </td>
+
+          <td class="px-4 py-3 font-medium">
+            ₱{{ formatMoney(outstandingBalance(invoice)) }}
+          </td>
+
+          <td class="px-4 py-3">
+            <span
+              class="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-700"
+            >
+              {{ invoice.status }}
+            </span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
         <section v-if="authStore.isAdmin" class="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
