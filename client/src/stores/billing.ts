@@ -20,6 +20,8 @@ export const useBillingStore = defineStore('billing', () => {
   const invoiceTenants = ref<InvoiceTenantOption[]>([]);
   const loading = ref<boolean>(false);
   const loadError = ref<string | null>(null);
+  const propertyInvoices = ref<Invoice[]>([]);
+  const propertyInvoicesLoading = ref<boolean>(false);
 
   async function fetchInvoices() {
     loading.value = true;
@@ -44,6 +46,28 @@ export const useBillingStore = defineStore('billing', () => {
       }
     } finally {
       loading.value = false;
+    }
+  }
+
+  async function fetchPropertyInvoices(propertyId: string) {
+    if (!propertyId) {
+      propertyInvoices.value = [];
+      return;
+    }
+
+    propertyInvoicesLoading.value = true;
+
+    try {
+      const res = await apiClient.get(
+        `/billing/property/${propertyId}/invoices`,
+      );
+
+      propertyInvoices.value = res.data.data;
+    } catch (error) {
+      propertyInvoices.value = [];
+      throw error;
+    } finally {
+      propertyInvoicesLoading.value = false;
     }
   }
 
@@ -134,9 +158,12 @@ export const useBillingStore = defineStore('billing', () => {
     invoices,
     invoiceProperties,
     invoiceTenants,
+    propertyInvoices,
+    propertyInvoicesLoading,
     loading,
     loadError,
     fetchInvoices,
+    fetchPropertyInvoices,
     fetchInvoiceProperties,
     fetchInvoiceTenants,
     createInvoice,

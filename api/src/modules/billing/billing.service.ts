@@ -1,4 +1,4 @@
-import {
+﻿import {
   BadRequestException,
   ForbiddenException,
   Injectable,
@@ -19,6 +19,7 @@ import { Role } from '../../common/enums/role.enum';
 
 @Injectable()
 export class BillingService {
+
   constructor(
     @InjectRepository(Invoice)
     private readonly invoiceRepo: Repository<Invoice>,
@@ -26,6 +27,23 @@ export class BillingService {
     private readonly paymentRepo: Repository<Payment>,
     private readonly housingService: HousingService,
   ) {}
+
+  async findPropertyInvoices(propertyId: string) {
+    const qb = this.invoiceRepo.createQueryBuilder('invoice')
+      .leftJoinAndSelect('invoice.tenant', 'tenant')
+      .leftJoinAndSelect('invoice.property', 'property')
+      .leftJoinAndSelect('invoice.unit', 'unit')
+      .leftJoinAndSelect('invoice.payments', 'payments')
+      .orderBy('invoice.dueDate', 'DESC')
+      .addOrderBy('payments.paymentDate', 'DESC');
+
+    if (propertyId) {
+      qb.andWhere('property.id = :propertyId', { propertyId });
+    }
+
+    const invoices = await qb.getMany();
+    return invoices.map((invoice) => this.refreshInvoiceStatus(invoice));
+  }
 
   async findAllInvoices(userId?: string): Promise<Invoice[]> {
     const qb = this.invoiceRepo.createQueryBuilder('invoice')

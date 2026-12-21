@@ -1,4 +1,4 @@
-import {
+﻿import {
   Controller,
   Get,
   Post,
@@ -42,6 +42,12 @@ export class BillingController {
       return this.billingService.findAllInvoices(user.id);
     }
     return this.billingService.findAllInvoices();
+  }
+
+  @Get('property/:propertyId/invoices')
+  @ApiOperation({ summary: 'Get invoices for a specific property' })
+  async getPropertyInvoices(@Param('propertyId') propertyId: string) {
+    return this.billingService.findPropertyInvoices(propertyId);
   }
 
   @Get('invoices/:id')
