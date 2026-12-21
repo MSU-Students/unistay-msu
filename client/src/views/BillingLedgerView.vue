@@ -72,9 +72,17 @@ const summaryStartDate = ref('');
 const summaryEndDate = ref('');
 const summaryStatus = ref<FinancePaymentStatus>('all');
 
-const selectedInvoice = computed(() =>
-  billingStore.invoices.find((invoice: Invoice) => invoice.id === selectedInvoiceId.value),
-);
+const selectedInvoice = ref<Invoice | null>(null);
+
+async function handleInvoiceSelectionChange() {
+  selectedInvoice.value = await billingStore.getInvoiceById(selectedInvoiceId.value) || null;
+  paymentAmount.value = selectedInvoice.value
+    ? Math.max(0, Number(selectedInvoice.value.totalAmount) - Number(selectedInvoice.value.paidAmount))
+    : 0;
+}
+// const selectedInvoice = computed(() =>
+//   billingStore.invoices.find((invoice: Invoice) => invoice.id === selectedInvoiceId.value),
+// );
 const selectedBalance = computed(() =>
   selectedInvoice.value
     ? Math.max(0, Number(selectedInvoice.value.totalAmount) - Number(selectedInvoice.value.paidAmount))
@@ -610,7 +618,7 @@ async function fetchFinanceSummary() {
             <div class="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
               <label class="font-medium text-slate-600">
                 <span class="mb-1 block">Invoice</span>
-                <select v-model="selectedInvoiceId" class="w-full rounded border border-slate-300 bg-white px-3 py-1.5">
+                <select v-model="selectedInvoiceId" @change="handleInvoiceSelectionChange" class="w-full rounded border border-slate-300 bg-white px-3 py-1.5">
                   <option value="">Select an invoice</option>
                   <option v-for="invoice in billingStore.invoices" :key="invoice.id" :value="invoice.id">
                     {{ invoice.invoiceNumber }} — ₱{{ formatMoney(outstandingBalance(invoice)) }} due

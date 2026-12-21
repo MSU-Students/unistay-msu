@@ -130,6 +130,11 @@ export const useBillingStore = defineStore('billing', () => {
     return res.data.data;
   }
 
+  async function getInvoiceById(id: string) {
+    const res = await apiClient.get(`/billing/invoices/${id}`);
+    return res.data.data as Invoice;
+  }
+
   return {
     invoices,
     invoiceProperties,
@@ -143,5 +148,7 @@ export const useBillingStore = defineStore('billing', () => {
     fetchFinanceSummary,
     recordPayment,
     calculateUtilitySplit,
+    getInvoiceById,
   };
 });
+
