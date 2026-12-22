@@ -1,5 +1,5 @@
 import { User } from "@/modules/users/entities/user.entity";
-import { PrimaryGeneratedColumn, Column, ManyToOne, CreateDateColumn, UpdateDateColumn } from "typeorm";
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, CreateDateColumn, UpdateDateColumn } from "typeorm";
 
 export enum DisputeStatus {
   OPEN = 'open',
@@ -8,6 +8,15 @@ export enum DisputeStatus {
   CANCELLED = 'cancelled',
 }
 
+export interface DisputeHistoryEntry {
+  status: DisputeStatus;
+  changedAt: string;
+  changedBy: string;
+  action: 'created' | 'status_changed' | 'assigned' | 'updated';
+  assignedTo?: string;
+}
+
+@Entity('disputes')
 export class Dispute {
 
   @PrimaryGeneratedColumn('uuid')
@@ -37,6 +46,9 @@ export class Dispute {
 
   @ManyToOne(() => User, { nullable: true, eager: true })
   assignedTo?: User;
+
+  @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
+  statusHistory: DisputeHistoryEntry[];
 
   @CreateDateColumn()
   createdAt: Date;
