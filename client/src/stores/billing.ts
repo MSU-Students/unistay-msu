@@ -20,13 +20,19 @@ export const useBillingStore = defineStore('billing', () => {
   const invoiceTenants = ref<InvoiceTenantOption[]>([]);
   const loading = ref<boolean>(false);
   const loadError = ref<string | null>(null);
+  let invoiceRequestId = 0;
+  let selectedInvoicePropertyId: string | null = null;
 
   async function fetchInvoices() {
+    selectedInvoicePropertyId = null;
+    const requestId = ++invoiceRequestId;
     loading.value = true;
     loadError.value = null;
+    invoices.value = [];
     try {
       const res = await apiClient.get('/billing/invoices');
       const latestInvoices: Invoice[] = res.data.data;
+      if (requestId !== invoiceRequestId) return;
       invoices.value = latestInvoices;
       try {
         await db.invoices.clear();
@@ -36,14 +42,48 @@ export const useBillingStore = defineStore('billing', () => {
         console.warn('[BillingStore] Could not cache the latest invoices locally.', message);
       }
     } catch (err) {
+      if (requestId !== invoiceRequestId) return;
       const message = err instanceof Error ? err.message : 'Unknown request error';
       console.warn('[BillingStore] Could not fetch invoices; loading cached records.', message);
-      invoices.value = await db.invoices.toArray();
+      const cachedInvoices = await db.invoices.toArray();
+      if (requestId !== invoiceRequestId) return;
+      invoices.value = cachedInvoices;
       if (invoices.value.length === 0) {
         loadError.value = 'Could not reach the billing service and no cached records are available.';
       }
     } finally {
-      loading.value = false;
+      if (requestId === invoiceRequestId) loading.value = false;
+    }
+  }
+
+  async function fetchInvoicesForProperty(propertyId: string) {
+    selectedInvoicePropertyId = propertyId;
+    const requestId = ++invoiceRequestId;
+    loading.value = true;
+    loadError.value = null;
+    invoices.value = [];
+    try {
+      const res = await apiClient.get(
+        `/housing/${propertyId}/invoices`,
+      );
+      if (requestId === invoiceRequestId) {
+        invoices.value = res.data.data as Invoice[];
+      }
+    } catch (err) {
+      if (requestId !== invoiceRequestId) return;
+      const message = err instanceof Error ? err.message : 'Unknown request error';
+      console.warn('[BillingStore] Could not fetch invoices for the selected property.', message);
+      loadError.value = 'Could not load invoices for the selected property.';
+    } finally {
+      if (requestId === invoiceRequestId) loading.value = false;
+    }
+  }
+
+  async function refreshInvoices() {
+    if (selectedInvoicePropertyId) {
+      await fetchInvoicesForProperty(selectedInvoicePropertyId);
+    } else {
+      await fetchInvoices();
     }
   }
 
@@ -61,7 +101,7 @@ export const useBillingStore = defineStore('billing', () => {
 
   async function createInvoice(payload: CreateInvoiceInput) {
     const res = await apiClient.post('/billing/invoices', payload);
-    await fetchInvoices();
+    await refreshInvoices();
     return res.data.data as Invoice;
   }
   async function fetchFinanceSummary(filters: FinanceSummaryQuery) {
@@ -81,7 +121,7 @@ export const useBillingStore = defineStore('billing', () => {
     if (isOnline) {
       try {
         const res = await apiClient.post('/billing/payments', payload);
-        await fetchInvoices();
+        await refreshInvoices();
         return { online: true, data: res.data.data };
       } catch (err) {
         if (!isAxiosError(err) || err.response) {
@@ -137,6 +177,7 @@ export const useBillingStore = defineStore('billing', () => {
     loading,
     loadError,
     fetchInvoices,
+    fetchInvoicesForProperty,
     fetchInvoiceProperties,
     fetchInvoiceTenants,
     createInvoice,

@@ -2,9 +2,15 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { CheckCircle2, Clock, Download, Printer } from 'lucide-vue-next';
 import { useBillingStore } from '../../stores/billing';
+import { useAuthStore } from '../../stores/auth';
 import { Invoice, Payment } from '../../types';
 
 const billingStore = useBillingStore();
+const authStore = useAuthStore();
+const canFilterProperties = computed(() =>
+  authStore.user?.role === 'property_manager' ||
+  authStore.user?.role === 'university_admin',
+);
 const printingInvoiceId = ref<string | null>(null);
 const printingLedger = ref(false);
 const searchQuery = ref('');
@@ -18,8 +24,11 @@ const pageSize = ref(10);
 
 const properties = computed(() => {
   const uniqueProperties = new Map<string, string>();
+  billingStore.invoiceProperties.forEach((property) => {
+    uniqueProperties.set(property.id, property.name);
+  });
   billingStore.invoices.forEach((invoice) => {
-    if (invoice.property?.id && invoice.property.name) {
+    if (invoice.property?.id && invoice.property.name && !uniqueProperties.has(invoice.property.id)) {
       uniqueProperties.set(invoice.property.id, invoice.property.name);
     }
   });
@@ -51,9 +60,8 @@ const filteredInvoices = computed(() => {
       invoice.invoiceNumber,
     ].some((value) => value?.toLocaleLowerCase().includes(query));
     const matchesStatus = !statusFilter.value || getInvoiceStatus(invoice) === statusFilter.value;
-    const matchesProperty = !propertyFilter.value || invoice.property?.id === propertyFilter.value;
     const matchesPeriod = !periodFilter.value || invoice.createdAt?.slice(0, 7) === periodFilter.value;
-    return matchesSearch && matchesStatus && matchesProperty && matchesPeriod;
+    return matchesSearch && matchesStatus && matchesPeriod;
   });
 });
 
@@ -78,6 +86,13 @@ const pageInvoices = computed(() => {
 
 watch([searchQuery, statusFilter, propertyFilter, periodFilter, pageSize], () => {
   currentPage.value = 1;
+});
+watch(propertyFilter, (propertyId) => {
+  if (propertyId) {
+    void billingStore.fetchInvoicesForProperty(propertyId);
+  } else {
+    void billingStore.fetchInvoices();
+  }
 });
 watch(pageCount, (count) => {
   if (currentPage.value > count) currentPage.value = count;
@@ -252,7 +267,7 @@ async function printInvoice(invoiceId: string) {
           <option value="unpaid">Unpaid</option>
         </select>
       </label>
-      <label class="text-xs font-medium text-slate-600">
+      <label v-if="canFilterProperties" class="text-xs font-medium text-slate-600">
         <span class="mb-1 block">Housing facility</span>
         <select v-model="propertyFilter" class="w-full rounded border border-slate-300 bg-white px-3 py-2">
           <option value="">All facilities</option>

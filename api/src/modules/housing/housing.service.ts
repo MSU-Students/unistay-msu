@@ -125,7 +125,7 @@ export class HousingService implements OnModuleInit {
     };
   }
 
-  private async findInvoiceProperty(
+  async findInvoiceProperty(
     propertyId: string,
     manager: User,
   ): Promise<Property> {
@@ -135,7 +135,7 @@ export class HousingService implements OnModuleInit {
       property.manager?.id !== manager.id
     ) {
       throw new ForbiddenException(
-        'You are not authorized to create invoices for this property.',
+        'You are not authorized to access billing for this property.',
       );
     }
     return property;

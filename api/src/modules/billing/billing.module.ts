@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Invoice, Payment } from './entities/invoice.entity';
 import { BillingService } from './billing.service';
-import { BillingController } from './billing.controller';
+import { BillingController, PropertyInvoicesController } from './billing.controller';
 import { UtilitySplitterService } from './utility-splitter.service';
 import { HousingModule } from '../housing/housing.module';
 
@@ -12,7 +12,7 @@ import { HousingModule } from '../housing/housing.module';
     HousingModule,
   ],
   providers: [BillingService, UtilitySplitterService],
-  controllers: [BillingController],
+  controllers: [BillingController, PropertyInvoicesController],
   exports: [BillingService, UtilitySplitterService],
 })
 export class BillingModule {}

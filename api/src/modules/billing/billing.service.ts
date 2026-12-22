@@ -27,7 +27,7 @@ export class BillingService {
     private readonly housingService: HousingService,
   ) {}
 
-  async findAllInvoices(userId?: string): Promise<Invoice[]> {
+  async findAllInvoices(user: User): Promise<Invoice[]> {
     const qb = this.invoiceRepo.createQueryBuilder('invoice')
       .leftJoinAndSelect('invoice.tenant', 'tenant')
       .leftJoinAndSelect('invoice.property', 'property')
@@ -36,11 +36,30 @@ export class BillingService {
       .orderBy('invoice.dueDate', 'DESC')
       .addOrderBy('payments.paymentDate', 'DESC');
 
-    if (userId) {
-      qb.andWhere('tenant.id = :userId', { userId });
+    if (user.role === Role.STUDENT) {
+      qb.andWhere('tenant.id = :userId', { userId: user.id });
+    } else if (user.role === Role.PROPERTY_MANAGER) {
+      qb.leftJoinAndSelect('property.manager', 'propertyManager');
+      qb.andWhere('propertyManager.id = :managerId', { managerId: user.id });
     }
 
     const invoices = await qb.getMany();
+    return invoices.map((invoice) => this.refreshInvoiceStatus(invoice));
+  }
+
+  async findInvoicesByProperty(propertyId: string, user: User): Promise<Invoice[]> {
+    await this.housingService.findInvoiceProperty(propertyId, user);
+
+    const invoices = await this.invoiceRepo.createQueryBuilder('invoice')
+      .leftJoinAndSelect('invoice.tenant', 'tenant')
+      .leftJoinAndSelect('invoice.property', 'property')
+      .leftJoinAndSelect('invoice.unit', 'unit')
+      .leftJoinAndSelect('invoice.payments', 'payments')
+      .where('property.id = :propertyId', { propertyId })
+      .orderBy('invoice.dueDate', 'DESC')
+      .addOrderBy('payments.paymentDate', 'DESC')
+      .getMany();
+
     return invoices.map((invoice) => this.refreshInvoiceStatus(invoice));
   }
 
