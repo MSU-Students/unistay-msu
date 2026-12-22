@@ -22,6 +22,9 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { DisputesModule } from './modules/disputes/disputes.module';
+import { StorageModule } from './modules/storage/storage.module';
+
 
 @Module({
   imports: [
@@ -59,6 +62,8 @@ import { AppService } from './app.service';
     FacilitiesModule,
     GigsModule,
     SyncModule,
+    StorageModule,
+    DisputesModule,
   ],
   controllers: [AppController],
   providers: [
