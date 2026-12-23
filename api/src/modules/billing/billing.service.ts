@@ -33,7 +33,7 @@ export class BillingService {
     private readonly housingService: HousingService,
   ) {}
 
-  async findAllInvoices(userId?: string): Promise<Invoice[]> {
+  async findAllInvoices(userId?: string, startDate?: string, endDate?: string): Promise<Invoice[]> {
     const qb = this.invoiceRepo.createQueryBuilder('invoice')
       .leftJoinAndSelect('invoice.tenant', 'tenant')
       .leftJoinAndSelect('invoice.property', 'property')
@@ -45,7 +45,13 @@ export class BillingService {
     if (userId) {
       qb.andWhere('tenant.id = :userId', { userId });
     }
-
+    
+    if (startDate) {
+      qb.andWhere('invoice.dueDate >= :startDate', { startDate });
+    }
+    if (endDate) {
+      qb.andWhere('invoice.dueDate <= :endDate', { endDate });
+    }
     const invoices = await qb.getMany();
     invoices.forEach((invoice) => this.refreshInvoiceStatus(invoice));
     const activeLeases = await this.findActiveLeases();

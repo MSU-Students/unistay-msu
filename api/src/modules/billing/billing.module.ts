@@ -6,6 +6,7 @@ import { BillingService } from './billing.service';
 import { BillingController } from './billing.controller';
 import { UtilitySplitterService } from './utility-splitter.service';
 import { HousingModule } from '../housing/housing.module';
+import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [
