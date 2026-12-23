@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ForbiddenException,
+  InternalServerErrorException,
   Injectable,
   Logger,
   NotFoundException,
@@ -27,6 +28,22 @@ import {
 } from './dto/housing.dto';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../../common/enums/role.enum';
+import { ApplicationDocument } from './entities/application-document.entity';
+import { StorageService, StorageUploadedFile } from '../storage/storage.service';
+import * as crypto from 'crypto';
+
+const MAX_APPLICATION_DOCUMENTS = 5;
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+const IMAGE_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+const IMAGE_EXTENSIONS: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+};
 
 /**
  * Service managing housing properties, dormitory units, applications, and resident assignments.
@@ -44,7 +61,227 @@ export class HousingService implements OnModuleInit {
     private readonly applicationRepo: Repository<Application>,
     @InjectRepository(Lease)
     private readonly leaseRepo: Repository<Lease>,
+    @InjectRepository(ApplicationDocument)
+    private readonly applicationDocumentRepo: Repository<ApplicationDocument>,
+    private readonly storageService: StorageService,
   ) {}
+
+  async uploadApplicationDocuments(
+    applicationId: string,
+    files: StorageUploadedFile[],
+    user: User,
+  ) {
+    await this.getApplicationDocumentAccess(applicationId, user);
+    if (!files?.length) {
+      throw new BadRequestException('At least one image file is required.');
+    }
+    if (files.length > MAX_APPLICATION_DOCUMENTS) {
+      throw new BadRequestException(
+        `An application can have at most ${MAX_APPLICATION_DOCUMENTS} images.`,
+      );
+    }
+
+    files.forEach((file) => this.validateApplicationImage(file));
+
+    const uploadedReferences: string[] = [];
+    try {
+      const saved = await this.applicationRepo.manager.transaction(
+        async (entityManager) => {
+          const lockedApplication = await entityManager.findOne(Application, {
+            where: { id: applicationId },
+            lock: { mode: 'pessimistic_write' },
+          });
+          if (!lockedApplication) {
+            throw new NotFoundException(
+              `Application with ID ${applicationId} not found`,
+            );
+          }
+
+          const documentRepo =
+            entityManager.getRepository(ApplicationDocument);
+          const currentCount = await documentRepo.count({
+            where: { application: { id: applicationId } },
+          });
+          if (currentCount + files.length > MAX_APPLICATION_DOCUMENTS) {
+            throw new BadRequestException(
+              `An application can have at most ${MAX_APPLICATION_DOCUMENTS} images.`,
+            );
+          }
+
+          const documents = [];
+          for (const file of files) {
+            const objectName = `housing-applications/${applicationId}/${crypto.randomUUID()}${IMAGE_EXTENSIONS[file.mimetype]}`;
+            const fileReference = await this.storageService.uploadPrivateFile(
+              file,
+              objectName,
+            );
+            uploadedReferences.push(fileReference);
+            documents.push(
+              documentRepo.create({
+                application: { id: applicationId },
+                filename: file.originalname,
+                mimeType: file.mimetype,
+                fileSize: file.size,
+                fileReference,
+              }),
+            );
+          }
+          return documentRepo.save(documents);
+        },
+      );
+      return saved.map((document) =>
+        this.toApplicationDocumentResponse(document),
+      );
+    } catch (error) {
+      for (const fileReference of uploadedReferences) {
+        try {
+          await this.storageService.deletePrivateFile(fileReference);
+        } catch (cleanupError) {
+          this.logger.error(
+            `Failed to clean up uploaded application document ${fileReference}: ${(cleanupError as Error)?.message || cleanupError}`,
+          );
+        }
+      }
+      if (error instanceof Error) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Unable to save uploaded images.');
+    }
+  }
+
+  async findApplicationDocuments(applicationId: string, user: User) {
+    await this.getApplicationDocumentAccess(applicationId, user);
+    const documents = await this.applicationDocumentRepo.find({
+      where: { application: { id: applicationId } },
+      order: { uploadedAt: 'ASC' },
+    });
+    return documents.map((document) =>
+      this.toApplicationDocumentResponse(document),
+    );
+  }
+
+  async getApplicationDocumentFile(
+    applicationId: string,
+    documentId: string,
+    user: User,
+  ) {
+    await this.getApplicationDocumentAccess(applicationId, user);
+    const document = await this.applicationDocumentRepo.findOne({
+      where: {
+        id: documentId,
+        application: { id: applicationId },
+      },
+    });
+    if (!document) {
+      throw new NotFoundException(
+        `Document with ID ${documentId} not found for this application`,
+      );
+    }
+
+    return {
+      stream: await this.storageService.getPrivateFile(document.fileReference),
+      mimeType: document.mimeType,
+      filename: document.filename,
+    };
+  }
+
+  async deleteApplicationDocument(
+    applicationId: string,
+    documentId: string,
+    user: User,
+  ): Promise<void> {
+    await this.getApplicationDocumentAccess(applicationId, user);
+    const document = await this.applicationDocumentRepo.findOne({
+      where: {
+        id: documentId,
+        application: { id: applicationId },
+      },
+    });
+    if (!document) {
+      throw new NotFoundException(
+        `Document with ID ${documentId} not found for this application`,
+      );
+    }
+
+    await this.storageService.deletePrivateFile(document.fileReference);
+    await this.applicationDocumentRepo.remove(document);
+  }
+
+  private async getApplicationDocumentAccess(
+    applicationId: string,
+    user: User,
+  ): Promise<Application> {
+    const application = await this.applicationRepo.findOne({
+      where: { id: applicationId },
+      relations: ['applicant', 'property', 'property.manager'],
+    });
+    if (!application) {
+      throw new NotFoundException(
+        `Application with ID ${applicationId} not found`,
+      );
+    }
+
+    const isApplicant = application.applicant?.id === user.id;
+    const isAdmin = user.role === Role.UNIVERSITY_ADMIN;
+    const isAssignedManager =
+      user.role === Role.PROPERTY_MANAGER &&
+      application.property?.manager?.id === user.id;
+    if (!isApplicant && !isAdmin && !isAssignedManager) {
+      throw new ForbiddenException(
+        'You do not have permission to access documents for this application.',
+      );
+    }
+
+    return application;
+  }
+
+  private validateApplicationImage(file: StorageUploadedFile): void {
+    if (!IMAGE_MIME_TYPES.has(file.mimetype)) {
+      throw new BadRequestException(
+        'Only JPG, PNG, and WebP images are allowed.',
+      );
+    }
+    if (file.size > MAX_IMAGE_SIZE || file.buffer.length > MAX_IMAGE_SIZE) {
+      throw new BadRequestException('Each image must be 5 MB or smaller.');
+    }
+
+    const buffer = file.buffer;
+    const isJpeg =
+      file.mimetype === 'image/jpeg' &&
+      buffer.length >= 3 &&
+      buffer[0] === 0xff &&
+      buffer[1] === 0xd8 &&
+      buffer[2] === 0xff;
+    const isPng =
+      file.mimetype === 'image/png' &&
+      buffer.length >= 8 &&
+      buffer.subarray(0, 8).equals(
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      );
+    const isWebp =
+      file.mimetype === 'image/webp' &&
+      buffer.length >= 12 &&
+      buffer.toString('ascii', 0, 4) === 'RIFF' &&
+      buffer.toString('ascii', 8, 12) === 'WEBP';
+
+    if (!isJpeg && !isPng && !isWebp) {
+      throw new BadRequestException(
+        'The uploaded file content does not match a supported image format.',
+      );
+    }
+  }
+
+  private toApplicationDocumentResponse(document: ApplicationDocument) {
+    return {
+      id: document.id,
+      applicationId: document.application?.id,
+      filename: document.filename,
+      mimeType: document.mimeType,
+      fileSize: document.fileSize,
+      fileReference: `/api/v1/housing/applications/${document.application?.id}/documents/${document.id}/file`,
+      uploadedAt: document.uploadedAt,
+    };
+  }
 
   async findInvoiceProperties(manager: User): Promise<Property[]> {
     const query = this.propertyRepo
