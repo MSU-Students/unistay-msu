@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as Minio from 'minio';
 import * as path from 'path';
@@ -43,22 +48,8 @@ export class StorageService implements OnModuleInit {
       if (!exists) {
         await this.minioClient.makeBucket(this.bucketName, 'us-east-1');
         this.logger.log(`Created MinIO bucket: ${this.bucketName}`);
-
-        // Set Public Read Policy so frontend clients can actually view the uploaded images
-        const publicReadPolicy = {
-          Version: '2012-10-17',
-          Statement: [
-            {
-              Effect: 'Allow',
-              Principal: '*',
-              Action: ['s3:GetObject'],
-              Resource: [`arn:aws:s3:::${this.bucketName}/*`],
-            },
-          ],
-        };
-        await this.minioClient.setBucketPolicy(this.bucketName, JSON.stringify(publicReadPolicy));
-        this.logger.log(`Public read policy applied to bucket: ${this.bucketName}`);
       }
+      await this.minioClient.setBucketPolicy(this.bucketName, '');
     } catch (err: any) {
       this.logger.warn(`MinIO bucket initialization deferred: ${err?.message || err}`);
     }
@@ -91,6 +82,50 @@ export class StorageService implements OnModuleInit {
       this.logger.error(`MinIO upload failed: ${err?.message || err}. Falling back to Data URL.`);
       const base64 = file.buffer.toString('base64');
       return `data:${file.mimetype || 'image/jpeg'};base64,${base64}`;
+    }
+  }
+
+  async uploadPrivateFile(
+    file: StorageUploadedFile,
+    objectName: string,
+  ): Promise<string> {
+    try {
+      await this.minioClient.setBucketPolicy(this.bucketName, '');
+      await this.minioClient.putObject(
+        this.bucketName,
+        objectName,
+        file.buffer,
+        file.size,
+        { 'Content-Type': file.mimetype },
+      );
+      return objectName;
+    } catch (err) {
+      this.logger.error(
+        `MinIO upload failed for ${objectName}: ${(err as Error)?.message || err}`,
+      );
+      throw new InternalServerErrorException('Unable to store uploaded image.');
+    }
+  }
+
+  async getPrivateFile(objectName: string): Promise<NodeJS.ReadableStream> {
+    try {
+      return await this.minioClient.getObject(this.bucketName, objectName);
+    } catch (err) {
+      this.logger.error(
+        `MinIO retrieval failed for ${objectName}: ${(err as Error)?.message || err}`,
+      );
+      throw new InternalServerErrorException('Unable to retrieve stored image.');
+    }
+  }
+
+  async deletePrivateFile(objectName: string): Promise<void> {
+    try {
+      await this.minioClient.removeObject(this.bucketName, objectName);
+    } catch (err) {
+      this.logger.error(
+        `MinIO deletion failed for ${objectName}: ${(err as Error)?.message || err}`,
+      );
+      throw new InternalServerErrorException('Unable to delete stored image.');
     }
   }
 }

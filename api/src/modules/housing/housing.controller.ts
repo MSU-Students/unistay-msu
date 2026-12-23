@@ -3,14 +3,28 @@ import {
   Controller,
   Get,
   Post,
+  Delete,
   Patch,
   Body,
   Param,
   Query,
   UseGuards,
   ForbiddenException,
+  UploadedFiles,
+  UseInterceptors,
+  BadRequestException,
+  Res,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiConsumes,
+  ApiBody,
+} from '@nestjs/swagger';
+import { Response } from 'express';
+import { pipeline } from 'stream/promises';
 import { HousingService } from './housing.service';
 import {
   AdminApplicationReportQueryDto,
@@ -27,6 +41,14 @@ import { Public } from '../../common/decorators/public.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Role } from '../../common/enums/role.enum';
 import { User } from '../users/entities/user.entity';
+import { StorageUploadedFile } from '../storage/storage.service';
+
+const MAX_APPLICATION_IMAGE_SIZE = 5 * 1024 * 1024;
+const APPLICATION_IMAGE_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
 
 @ApiTags('Housing & Dormitories')
 @ApiBearerAuth()
@@ -130,6 +152,99 @@ export class HousingController {
       id,
       user.role === Role.STUDENT ? user.id : undefined,
     );
+  }
+
+  @Post('applications/:id/documents')
+  @Roles(Role.STUDENT, Role.PROPERTY_MANAGER, Role.UNIVERSITY_ADMIN)
+  @ApiOperation({ summary: 'Upload supporting images for an application' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        files: {
+          type: 'array',
+          items: { type: 'string', format: 'binary' },
+        },
+      },
+    },
+  })
+  @UseInterceptors(
+    FilesInterceptor('files', 5, {
+      limits: {
+        fileSize: MAX_APPLICATION_IMAGE_SIZE,
+        files: 5,
+      },
+      fileFilter: (_request, file, callback) => {
+        if (!APPLICATION_IMAGE_MIME_TYPES.has(file.mimetype)) {
+          return callback(
+            new BadRequestException('Only JPG, PNG, and WebP images are allowed.'),
+            false,
+          );
+        }
+        callback(null, true);
+      },
+    }),
+  )
+  async uploadApplicationDocuments(
+    @Param('id') applicationId: string,
+    @UploadedFiles() files: StorageUploadedFile[],
+    @CurrentUser() user: User,
+  ) {
+    return this.housingService.uploadApplicationDocuments(
+      applicationId,
+      files,
+      user,
+    );
+  }
+
+  @Get('applications/:id/documents')
+  @Roles(Role.STUDENT, Role.PROPERTY_MANAGER, Role.UNIVERSITY_ADMIN)
+  @ApiOperation({ summary: 'List supporting images for an application' })
+  async getApplicationDocuments(
+    @Param('id') applicationId: string,
+    @CurrentUser() user: User,
+  ) {
+    return this.housingService.findApplicationDocuments(applicationId, user);
+  }
+
+  @Get('applications/:id/documents/:documentId/file')
+  @Roles(Role.STUDENT, Role.PROPERTY_MANAGER, Role.UNIVERSITY_ADMIN)
+  @ApiOperation({ summary: 'Retrieve an application image file' })
+  async getApplicationDocumentFile(
+    @Param('id') applicationId: string,
+    @Param('documentId') documentId: string,
+    @CurrentUser() user: User,
+    @Res() response: Response,
+  ): Promise<void> {
+    const file = await this.housingService.getApplicationDocumentFile(
+      applicationId,
+      documentId,
+      user,
+    );
+    const safeFilename = file.filename.replace(/["\\\r\n]/g, '_');
+    response.setHeader('Content-Type', file.mimeType);
+    response.setHeader(
+      'Content-Disposition',
+      `inline; filename="${safeFilename}"`,
+    );
+    await pipeline(file.stream, response);
+  }
+
+  @Delete('applications/:id/documents/:documentId')
+  @Roles(Role.STUDENT, Role.PROPERTY_MANAGER, Role.UNIVERSITY_ADMIN)
+  @ApiOperation({ summary: 'Delete a supporting image from an application' })
+  async deleteApplicationDocument(
+    @Param('id') applicationId: string,
+    @Param('documentId') documentId: string,
+    @CurrentUser() user: User,
+  ) {
+    await this.housingService.deleteApplicationDocument(
+      applicationId,
+      documentId,
+      user,
+    );
+    return { message: 'Application image deleted successfully.' };
   }
 
   @Get('my-applications')
