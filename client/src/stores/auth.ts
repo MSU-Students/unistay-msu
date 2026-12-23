@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import { User, UserRole } from '../types';
+import { User, UserRole, RegisterPayload } from '../types';
 import apiClient from '../api/client';
 import { db } from '../db';
 
@@ -31,15 +31,51 @@ export const useAuthStore = defineStore('auth', () => {
     });
   }
 
-  async function devLogin(email: string, role: UserRole = 'student', fullName?: string) {
-    const res = await apiClient.post('/auth/dev-login', {
+  async function register(payload: RegisterPayload) {
+    const res = await apiClient.post('/auth/register', payload);
+    const { accessToken, user: authUser } = res.data.data;
+    await setSession(accessToken, authUser);
+    return authUser;
+  }
+
+  async function login(email: string, password: string) {
+    const res = await apiClient.post('/auth/login', {
       email,
-      role,
-      fullName: fullName || (role === 'student' ? 'MSU Student Scholar' : 'MSU Housing Manager'),
+      password,
     });
     const { accessToken, user: authUser } = res.data.data;
     await setSession(accessToken, authUser);
     return authUser;
+  }
+
+  async function devLogin(email: string, role: UserRole = 'student', fullName?: string) {
+    try {
+      const res = await apiClient.post('/auth/dev-login', {
+        email,
+        role,
+        fullName: fullName || (role === 'student' ? 'MSU Student Scholar' : 'MSU Housing Manager'),
+      });
+      const { accessToken, user: authUser } = res.data.data;
+      await setSession(accessToken, authUser);
+      return authUser;
+    } catch (err) {
+      console.warn('[AuthStore] Backend API unreachable, starting offline dev session for role:', role);
+      const offlineUser: User = {
+        id: `offline-${role}-user`,
+        email,
+        fullName:
+          fullName ||
+          (role === 'university_admin'
+            ? 'Dr. Taratingan (Housing Admin)'
+            : role === 'property_manager'
+            ? 'Engr. Haron Lucman (Dorm Manager)'
+            : 'Amina Dimaporo (Student)'),
+        role,
+        isInstitutionalVerified: true,
+      };
+      await setSession(`offline-token-${role}`, offlineUser);
+      return offlineUser;
+    }
   }
 
   async function logout() {
@@ -68,8 +104,11 @@ export const useAuthStore = defineStore('auth', () => {
     isManager,
     isAdmin,
     setSession,
+    register,
+    login,
     devLogin,
     logout,
     restoreOfflineSession,
   };
 });
+

@@ -5,7 +5,6 @@ import { Lease } from '../housing/entities/application.entity';
 import { BillingService } from './billing.service';
 import { BillingController } from './billing.controller';
 import { UtilitySplitterService } from './utility-splitter.service';
-import { UsersModule } from '../users/users.module';
 import { HousingModule } from '../housing/housing.module';
 
 @Module({

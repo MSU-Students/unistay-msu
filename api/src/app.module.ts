@@ -15,7 +15,6 @@ import { MaintenanceModule } from './modules/maintenance/maintenance.module';
 import { FacilitiesModule } from './modules/facilities/facilities.module';
 import { GigsModule } from './modules/gigs/gigs.module';
 import { SyncModule } from './modules/sync/sync.module';
-import { StorageModule } from './modules/storage/storage.module';
 
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -23,6 +22,9 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { DisputesModule } from './modules/disputes/disputes.module';
+import { StorageModule } from './modules/storage/storage.module';
+
 
 @Module({
   imports: [
@@ -46,6 +48,8 @@ import { AppService } from './app.service';
         autoLoadEntities: true,
         synchronize: config.get<boolean>('database.synchronize'),
         logging: config.get<boolean>('database.logging'),
+        migrations: [__dirname + '/../migrations/*{.ts,.js}'],
+        migrationsRun: process.env.DB_MIGRATIONS_RUN === 'true',
       }),
     }),
 
@@ -59,6 +63,7 @@ import { AppService } from './app.service';
     GigsModule,
     SyncModule,
     StorageModule,
+    DisputesModule,
   ],
   controllers: [AppController],
   providers: [
