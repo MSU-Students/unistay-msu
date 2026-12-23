@@ -8,7 +8,7 @@ import {
   UseGuards,
   Query,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { BillingService } from './billing.service';
 import { UtilitySplitterService } from './utility-splitter.service';
 import {
@@ -37,11 +37,13 @@ export class BillingController {
 
   @Get('invoices')
   @ApiOperation({ summary: 'List all invoices for tenant or property manager' })
-  async getInvoices(@CurrentUser() user: User) {
+  @ApiQuery({ name: 'startDate', required: false, type: String, description: 'Filter by start date', example: '2023-01-01' })
+  @ApiQuery({ name: 'endDate', required: false, type: String, description: 'Filter by end date', example: '2023-12-31' })
+  async getInvoices(@CurrentUser() user: User,  @Query () startDate?: string, @Query () endDate?: string) {
     if (user.role === Role.STUDENT) {
-      return this.billingService.findAllInvoices(user.id);
+      return this.billingService.findAllInvoices(user.id, startDate, endDate);
     }
-    return this.billingService.findAllInvoices();
+    return this.billingService.findAllInvoices(undefined, startDate, endDate);
   }
 
   @Get('payments/unassigned')
