@@ -38,10 +38,7 @@ export class BillingController {
   @Get('invoices')
   @ApiOperation({ summary: 'List all invoices for tenant or property manager' })
   async getInvoices(@CurrentUser() user: User) {
-    if (user.role === Role.STUDENT) {
-      return this.billingService.findAllInvoices(user.id);
-    }
-    return this.billingService.findAllInvoices();
+    return this.billingService.findAllInvoices(user);
   }
 
   @Get('invoices/:id')
@@ -108,5 +105,23 @@ async voidInvoice(
   @ApiOperation({ summary: 'Admin financial summary: collected, outstanding, overdue with filters and anomalies' })
   async getFinancialSummary(@Query() query: FinanceSummaryQueryDto): Promise<FinanceSummaryResponseDto> {
     return this.billingService.getFinancialSummary(query);
+  }
+}
+
+@ApiTags('Housing & Dormitories')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Controller('housing')
+export class PropertyInvoicesController {
+  constructor(private readonly billingService: BillingService) {}
+
+  @Get(':propertyId/invoices')
+  @Roles(Role.PROPERTY_MANAGER, Role.UNIVERSITY_ADMIN)
+  @ApiOperation({ summary: 'List invoices for an accessible property' })
+  async getPropertyInvoices(
+    @Param('propertyId') propertyId: string,
+    @CurrentUser() user: User,
+  ) {
+    return this.billingService.findInvoicesByProperty(propertyId, user);
   }
 }
