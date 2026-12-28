@@ -53,6 +53,7 @@ export interface Property {
   id: string;
   name: string;
   type: PropertyType;
+  status?: 'active' | 'pending review' | 'inactive';
   description: string;
   address: string;
   proximityToCollege?: string;

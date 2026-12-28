@@ -89,6 +89,15 @@ export class HousingController {
     return this.housingService.findApplicationsForManager(user.id);
   }
 
+  @Patch(':id/deactivate')
+  @Roles(Role.PROPERTY_MANAGER)
+  async deactivateProperty(
+    @Param('id') id: string,
+    @CurrentUser() user: User,
+  ) {
+    return this.housingService.deactivateProperty(id, user);
+  }
+
   @Post('properties')
   @Roles(Role.PROPERTY_MANAGER, Role.UNIVERSITY_ADMIN)
   @ApiOperation({ summary: 'Create a property/dormitory listing' })

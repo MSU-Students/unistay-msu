@@ -12,6 +12,7 @@ import {
   Property,
   PropertyType,
   Unit,
+  ListingStatus,
 } from './entities/property.entity';
 import {
   Application,
@@ -239,6 +240,8 @@ export class HousingService implements OnModuleInit {
       });
     }
 
+    qb.andWhere('property.status != :inactive', { inactive: ListingStatus.INACTIVE });
+
     return qb.getMany();
   }
 
@@ -395,6 +398,20 @@ export class HousingService implements OnModuleInit {
 
     Object.assign(property, dto);
 
+    return this.propertyRepo.save(property);
+  }
+
+  async deactivateProperty(id: string, manager: User): Promise<Property> {
+    const property = await this.findPropertyById(ids);
+
+    if (property.manager?.id !== manager.id) {
+      throw new ForbiddenException('Only the owning property manager can deactivate this listing.');
+    }
+    if (property.status === ListingStatus.INACTIVE) {
+      throw new BadRequestException('This listing is already inactive.');
+    }
+
+    property.status = ListingStatus.INACTIVE;
     return this.propertyRepo.save(property);
   }
 

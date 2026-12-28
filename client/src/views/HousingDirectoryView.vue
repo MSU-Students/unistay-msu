@@ -2,11 +2,15 @@
 import { ref, onMounted } from 'vue';
 import AppLayout from '../components/layout/AppLayout.vue';
 import { useHousingStore } from '../stores/housing';
+import { useAuthStore } from '../stores/auth';
+import apiClient from '../api/client';
 import { Search, MapPin, Building, ShieldCheck, CheckCircle, Users, Plus, Minus } from 'lucide-vue-next';
 
 const housingStore = useHousingStore();
+const authStore = useAuthStore();
 const searchQuery = ref('');
 const filterType = ref('');
+const errorMessage = ref('');
 
 onMounted(() => {
   housingStore.fetchProperties();
@@ -26,6 +30,17 @@ const updateSlots = (prop: any, change: number) => {
   const newSlots = prop.availableSlots + change;
   if (newSlots >= 0 && newSlots <= prop.totalSlots) {
     prop.availableSlots = newSlots;
+  }
+};
+
+const deactivateListing = async (prop: any) => {
+  if (!window.confirm('Deactivate this listing?')) return;
+  errorMessage.value = '';
+  try {
+    await apiClient.patch(`/housing/${prop.id}/deactivate`);
+    prop.status = 'inactive';
+  } catch (err: any) {
+    errorMessage.value = err?.response?.data?.message || 'Unable to deactivate listing.';
   }
 };
 </script>
@@ -69,6 +84,7 @@ const updateSlots = (prop: any, change: number) => {
       </div>
 
       <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <p v-if="errorMessage" class="text-xs text-red-600 md:col-span-3">{{ errorMessage }}</p>
         <div
           v-for="prop in housingStore.properties"
           :key="prop.id"
@@ -138,6 +154,19 @@ const updateSlots = (prop: any, change: number) => {
               </div>
 
               <div class="flex gap-2">
+                <button
+                  v-if="authStore.isManager && prop.status !== 'inactive'"
+                  @click="deactivateListing(prop)"
+                  class="bg-slate-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg hover:bg-slate-800"
+                >
+                  Deactivate
+                </button>
+                <span
+                  v-if="prop.status === 'inactive'"
+                  class="rounded-lg bg-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600"
+                >
+                  Inactive
+                </span>
                 <!-- Approve Button -->
                 <button
                   v-if="!prop.isAccredited"
@@ -149,7 +178,14 @@ const updateSlots = (prop: any, change: number) => {
 
                 <!-- Apply Now Button (Disabled if Fully Booked) -->
                 <span
-                  v-if="(prop.availableSlots ?? 5) === 0"
+                  v-if="prop.status === 'inactive'"
+                  aria-disabled="true"
+                  class="cursor-not-allowed rounded-lg bg-slate-300 px-3 py-1.5 text-xs font-semibold text-white"
+                >
+                  Inactive
+                </span>
+                <span
+                  v-else-if="(prop.availableSlots ?? 5) === 0"
                   aria-disabled="true"
                   class="cursor-not-allowed rounded-lg bg-slate-300 px-3 py-1.5 text-xs font-semibold text-white"
                 >
