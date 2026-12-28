@@ -14,6 +14,12 @@ export enum PropertyType {
   PRIVATE_BOARDING_HOUSE = 'private_boarding_house',
 }
 
+export enum PropertyStatus {
+  ACTIVE = 'active',
+  PENDING_REVIEW = 'pending_review',
+  INACTIVE = 'inactive',
+}
+
 @Entity('properties')
 export class Property {
   @PrimaryGeneratedColumn('uuid')
@@ -52,6 +58,13 @@ export class Property {
 
   @Column({ default: true })
   isAccredited: boolean;
+
+  @Column({
+    type: 'enum',
+    enum: PropertyStatus,
+    default: PropertyStatus.PENDING_REVIEW,
+  })
+  status: PropertyStatus;
 
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
   manager: User;

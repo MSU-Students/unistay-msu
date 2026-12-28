@@ -27,6 +27,7 @@ export interface RegisterPayload {
 
 
 export type PropertyType = 'institutional_dorm' | 'private_boarding_house';
+export type PropertyStatus = 'active' | 'pending_review' | 'inactive';
 
 export interface Unit {
   id: string;
@@ -60,6 +61,7 @@ export interface Property {
   minMonthlyRate: number;
   maxMonthlyRate: number;
   isAccredited: boolean;
+  status: PropertyStatus;
   availableSlots?: number;
   totalSlots?: number;
   units?: Unit[];
