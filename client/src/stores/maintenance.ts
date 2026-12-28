@@ -175,6 +175,7 @@ export const useMaintenanceStore = defineStore('maintenance', () => {
         minMonthlyRate: 0,
         maxMonthlyRate: 0,
         isAccredited: true,
+        status: 'active',
       },
       reporter: {
         id: 'me',

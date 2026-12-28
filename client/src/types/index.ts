@@ -27,6 +27,7 @@ export interface RegisterPayload {
 
 
 export type PropertyType = 'institutional_dorm' | 'private_boarding_house';
+export type PropertyStatus = 'active' | 'pending_review' | 'inactive';
 
 export interface Unit {
   id: string;
@@ -61,6 +62,7 @@ export interface Property {
   minMonthlyRate: number;
   maxMonthlyRate: number;
   isAccredited: boolean;
+  status: PropertyStatus;
   availableSlots?: number;
   totalSlots?: number;
   units?: Unit[];
@@ -171,6 +173,17 @@ export interface HousingApplicationDraft {
 
 export type InvoiceStatus = 'unpaid' | 'partially_paid' | 'paid' | 'overdue';
 
+export type PaymentAnomalyType =
+  | 'OVERPAYMENT'
+  | 'DUPLICATE_TRANSACTION'
+  | 'UNLINKED_PAYMENT';
+
+export interface PaymentAnomalyDetails {
+  type: PaymentAnomalyType;
+  severity: 'HIGH' | 'MEDIUM' | 'LOW';
+  reason: string;
+}
+
 export interface Payment {
   id: string;
   amount: number;
@@ -179,6 +192,8 @@ export interface Payment {
   offlineReferenceId?: string;
   receiptUrl?: string;
   isSynced: boolean;
+  is_anomaly?: boolean;
+  anomaly_details?: PaymentAnomalyDetails | null;
 }
 
 export interface Invoice {

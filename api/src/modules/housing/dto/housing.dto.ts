@@ -6,16 +6,21 @@ import {
   IsEnum,
   IsNumber,
   IsOptional,
+  IsNotEmpty,
   Matches,
   IsString,
   IsUUID,
 } from 'class-validator';
-import { PropertyType } from '../entities/property.entity';
+import {
+  PropertyStatus,
+  PropertyType,
+} from '../entities/property.entity';
 import { ApplicationStatus } from '../entities/application.entity';
 
 export class CreatePropertyDto {
   @ApiProperty({ example: 'MSU Alumni Dormitory' })
   @IsString()
+  @IsNotEmpty()
   name: string;
 
   @ApiProperty({ enum: PropertyType, default: PropertyType.INSTITUTIONAL_DORM })
@@ -24,10 +29,12 @@ export class CreatePropertyDto {
 
   @ApiProperty({ example: 'Clean, safe institutional dorm near CNSM and College of Law.' })
   @IsString()
+  @IsNotEmpty()
   description: string;
 
   @ApiProperty({ example: 'MSU Marawi Campus, 4th Street' })
   @IsString()
+  @IsNotEmpty()
   address: string;
 
   @ApiPropertyOptional({ example: '5 minutes walk from CNSM' })
@@ -47,6 +54,14 @@ export class CreatePropertyDto {
   @ApiProperty({ example: 2500 })
   @IsNumber()
   maxMonthlyRate: number;
+
+  @ApiPropertyOptional({
+    enum: PropertyStatus,
+    default: PropertyStatus.PENDING_REVIEW,
+  })
+  @IsOptional()
+  @IsEnum(PropertyStatus)
+  status?: PropertyStatus;
 }
 
 export class CreateApplicationDto {
@@ -121,16 +136,19 @@ export class UpdatePropertyDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  @IsNotEmpty()
   name?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  @IsNotEmpty()
   description?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  @IsNotEmpty()
   address?: string;
 
   @ApiPropertyOptional()
@@ -148,4 +166,9 @@ export class UpdatePropertyDto {
   @IsArray()
   @IsString({ each: true })
   amenities?: string[];
+
+  @ApiPropertyOptional({ enum: PropertyStatus })
+  @IsOptional()
+  @IsEnum(PropertyStatus)
+  status?: PropertyStatus;
 }

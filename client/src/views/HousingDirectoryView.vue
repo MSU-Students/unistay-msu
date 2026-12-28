@@ -93,17 +93,14 @@ const deactivateListing = async (prop: any) => {
           <div class="h-40 bg-slate-200 relative flex items-center justify-center text-slate-400">
             <Building class="w-12 h-12" />
             <span
-              v-if="prop.isAccredited"
-              class="absolute top-3 right-3 bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full flex items-center space-x-1"
+              :class="{
+                'bg-emerald-600': prop.status === 'active',
+                'bg-amber-500': prop.status === 'pending_review',
+                'bg-slate-600': prop.status === 'inactive',
+              }"
+              class="absolute top-3 right-3 text-white text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"
             >
-              <ShieldCheck class="w-3 h-3 mr-0.5" />
-              Published
-            </span>
-            <span
-              v-else
-              class="absolute top-3 right-3 bg-amber-500 text-white text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"
-            >
-              Pending Approval
+              {{ prop.status === 'pending_review' ? 'Pending Review' : prop.status === 'active' ? 'Active' : 'Inactive' }}
             </span>
           </div>
 
